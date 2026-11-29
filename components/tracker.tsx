@@ -86,30 +86,30 @@ export default function Tracker({ token }: { token: string }) {
           <div className="flex items-center justify-between"><p className="text-sm text-muted">{t('tr.hello')}, <b className="text-ink">{a.patient.split(' ')[0]}</b></p><LiveDot ok={connected} /></div>
           {hero && <div className={cx('slide-up flex items-start gap-4 rounded-2xl p-5', toneCls[hero.tone], hero.tone === 'turn' && 'pulse')} role="status"><div className="mt-0.5">{hero.icon}</div><div><p className="text-lg font-bold leading-tight">{hero.title}</p>{hero.sub && <p className="mt-1 text-sm opacity-90">{hero.sub}</p>}</div></div>}
 
-          {/* ticket + live position */}
-          <section className="slide-up relative overflow-hidden rounded-[28px] p-5 text-white shadow-[0_24px_50px_-20px_rgba(0,0,0,.45)]" style={{ background: `radial-gradient(420px 220px at 100% 0%, rgba(255,255,255,.28), transparent 60%), linear-gradient(140deg, ${brand}, color-mix(in srgb, ${brand} 55%, #06222B))` }}>
-            <div aria-hidden className="dot-grid absolute inset-0 opacity-20 [mask-image:linear-gradient(130deg,transparent_35%,black)]" />
-            <div className="relative">
+          {/* boarding-pass style ticket: coloured head, perforation, white stub */}
+          <section className="surface slide-up overflow-hidden">
+            <div className="px-5 pb-5 pt-5 text-white" style={{ background: brand }}>
               <div className="flex items-start justify-between gap-3">
-                <div><p className="text-xs font-semibold uppercase tracking-widest opacity-80">{t('tr.yourQueue')}</p><p className="text-[56px] font-extrabold leading-none tracking-tight">{a.ticket}</p></div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-bold backdrop-blur"><span className={cx('size-1.5 rounded-full bg-current', a.status === 'in_consultation' && 'pulse')} />{t(`status.${a.status}`)}</span>
+                <div><p className="text-[11px] font-bold uppercase tracking-[.18em] opacity-80">{t('tr.yourQueue')}</p><p className="tnum mt-1 text-[54px] font-extrabold leading-none tracking-tight">{a.ticket}</p></div>
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-white/20 px-2.5 py-1 text-xs font-bold"><span className={cx('size-1.5 rounded-full bg-current', a.status === 'in_consultation' && 'pulse')} />{t(`status.${a.status}`)}</span>
               </div>
+              <p className="mt-3 text-sm font-medium opacity-90">{docName} · {fmtTime(a.time, locale)}</p>
+            </div>
+            <div aria-hidden className="ticket-notch relative border-t-2 border-dashed border-line" />
+            <div className="px-5 pb-5 pt-4">
               {live && q.isToday && (
-                <div className="mt-5 flex items-center gap-5">
-                  <Ring value={1 / ((q.ahead ?? 0) + 1)} size={112} stroke={10} className="shrink-0">
-                    <span key={q.ahead} className="block" style={{ animation: 'pop .35s ease-out' }}><span className="tnum block text-[40px] font-extrabold leading-none">{q.ahead}</span><span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide opacity-80">{q.ahead === 1 ? t('tr.aheadOne') : t('tr.ahead')}</span></span>
-                  </Ring>
-                  <div className="min-w-0 space-y-1.5 text-sm">
-                    {minsLeft != null && <p><span className="tnum text-2xl font-extrabold">≈ {minsLeft}</span> <span className="opacity-85">{t('common.min')}</span></p>}
-                    {q.nowServing && <p className="opacity-90">{t('tr.nowServing')}: <b>{q.nowServing}</b></p>}
-                    <div className="flex flex-wrap gap-1" aria-hidden>{Array.from({ length: Math.min(q.ahead, 8) }).map((_, i) => <span key={i} className="grid size-6 place-items-center rounded-full bg-white/20"><Hourglass className="size-3" /></span>)}{q.ahead > 8 && <span className="text-xs">+{q.ahead - 8}</span>}<span className="grid size-6 place-items-center rounded-full bg-white text-[#06222B]"><CheckCircle2 className="size-3.5" /></span></div>
+                <div className="flex items-center gap-5">
+                  <Ring value={1 / ((q.ahead ?? 0) + 1)} size={104} stroke={9} className="shrink-0" color={brand}><span style={{ color: 'var(--text)' }} key={q.ahead} className="block" ><span className="tnum block text-[38px] font-extrabold leading-none" style={{ animation: 'pop .35s ease-out' }}>{q.ahead}</span><span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-muted">{q.ahead === 1 ? t('tr.aheadOne') : t('tr.ahead')}</span></span></Ring>
+                  <div className="min-w-0 space-y-1.5 text-sm" style={{ color: 'var(--text)' }}>
+                    {minsLeft != null && <p><span className="tnum text-2xl font-extrabold">≈ {minsLeft}</span> <span className="text-muted">{t('common.min')}</span></p>}
+                    {q.nowServing && <p className="text-muted">{t('tr.nowServing')}: <b className="text-ink">{q.nowServing}</b></p>}
                   </div>
                 </div>)}
-              {!q.isToday && live && <p className="mt-4 text-sm opacity-90">{t('tr.futureDay', { date })}</p>}
-              {a.status === 'in_consultation' && <p className="mt-4 rounded-2xl bg-white/20 p-3 text-sm font-bold backdrop-blur">{t('tr.inRoom')}</p>}
+              {!q.isToday && live && <p className="text-sm text-muted">{t('tr.futureDay', { date })}</p>}
+              {a.status === 'in_consultation' && <p className="rounded-lg bg-[var(--done-bg)] p-3 text-sm font-bold text-[var(--done-fg)]">{t('tr.inRoom')}</p>}
               {(() => { const step = { booked: 0, checked_in: 1, skipped: 1, in_consultation: 2, completed: 3 }[a.status as string]; if (step == null) return null;
                 const labels = [t('status.booked'), t('status.checked_in'), t('status.in_consultation'), t('status.completed')];
-                return <ol className="mt-6 grid grid-cols-4 gap-1.5" aria-label={t('tr.progress')}>{labels.map((l, i) => <li key={i} className="text-center"><div className={cx('h-1.5 rounded-full transition-all duration-500', i <= step ? 'bg-white' : 'bg-white/25')} /><p className={cx('mt-1.5 text-[10px] font-bold leading-tight', i === step ? 'opacity-100' : 'opacity-60')}>{l}</p></li>)}</ol>; })()}
+                return <ol className="mt-5 grid grid-cols-4 gap-1.5" aria-label={t('tr.progress')}>{labels.map((l, i) => <li key={i} className="text-center"><div className="h-1.5 rounded-full transition-all duration-500" style={{ background: i <= step ? brand : 'var(--border)' }} /><p className={cx('mt-1.5 text-[10px] font-bold leading-tight', i === step ? 'text-ink' : 'text-muted')}>{l}</p></li>)}</ol>; })()}
             </div>
           </section>
 

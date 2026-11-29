@@ -106,3 +106,6 @@ Live: https://smartclinic-abdelrhman-se.vercel.app · Repo: abdelrhmanhany996-sh
 - **Prescription pad:** paper-style card with patient/date header, numbered medicine cards, one-tap chips for dose / frequency / duration / instructions, autocomplete from the doctor's own history (`/api/meds`), follow-up quick buttons (3 days, 1 week, 2 weeks, 1 month), sticky save bar.
 - **Add / edit patient form:** grouped sections (patient details, medical file, current visit), segmented controls for gender and contact method, blood-type chips, visit-type cards with icons, voice input on allergies / chronic conditions / notes / visit reason, `+20` prefix, sticky action bar.
 - 150 end-to-end checks (voice parser covered by tests).
+
+## 14. Design system v3 — "Clinical Ink"
+Replaced the gradient/glow look with a flat, professional system: ink-navy sidebar with mint accent, cool-mist canvas, white hairline-bordered cards, deep-teal primary, tighter radii and density, Manrope + IBM Plex Sans Arabic, flat KPI tiles with a colour bar, compact status chips, ECG-line brand mark and motif (login, overview, now-serving, doctor workspace), boarding-pass style patient ticket with perforation, refreshed dark mode.

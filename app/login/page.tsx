@@ -2,7 +2,7 @@
 import { FormEvent, Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CalendarCheck2, Smartphone, MessageCircle } from 'lucide-react';
-import { Button, Field, Input, Logo, PrefsToggles } from '@/components/ui';
+import { Button, Field, Input, Logo, PrefsToggles, PulseLine } from '@/components/ui';
 import { usePrefs } from '@/components/providers';
 import { api } from '@/lib/client';
 
@@ -42,7 +42,7 @@ function PhoneDemo() {
   const soon = n <= 1;
   return (
     <div className="float relative mx-auto w-[270px]" aria-hidden>
-      <div className="absolute -inset-10 rounded-full bg-[#65DACA]/20 blur-3xl" />
+      
       <div className="relative rounded-[38px] border border-white/20 bg-[#0B2438] p-2.5 shadow-[0_40px_80px_-20px_rgba(0,0,0,.7)]">
         <div className="overflow-hidden rounded-[30px] bg-[#F4F8FA] text-[#102A43]">
           <div className="bg-gradient-to-br from-[#0A9AA0] to-[#087E83] px-4 pb-8 pt-5 text-white"><p className="text-[11px] opacity-80">Nile Care Clinic</p><p className="text-sm font-bold">{locale === 'ar' ? 'دورك المباشر' : 'Your live queue'}</p></div>
@@ -65,15 +65,14 @@ export default function Login() {
   const { t } = usePrefs();
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
-      <div className="relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:flex" style={{ background: 'var(--sidebar-grad)' }}>
-        <div className="blob absolute -end-24 -top-24 size-[28rem] rounded-full bg-[#087E83]/50 blur-3xl" /><div className="blob absolute -bottom-32 -start-24 size-[26rem] rounded-full bg-[#65DACA]/15 blur-3xl [animation-delay:-6s]" />
-        <div className="dot-grid absolute inset-0 opacity-30 [mask-image:radial-gradient(circle_at_center,black,transparent_75%)]" />
-        <div className="relative"><Logo size={44} light /></div>
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-[var(--ink)] p-12 text-white lg:flex">
+        <PulseLine className="pointer-events-none absolute inset-x-0 bottom-24 h-32 w-full text-mint opacity-25 rtl:-scale-x-100" />
+        <div className="relative"><Logo size={40} light /></div>
         <div className="relative grid items-center gap-10 xl:grid-cols-[minmax(0,1fr)_auto]">
           <div className="space-y-8">
-            <h1 className="stagger max-w-lg text-[34px] font-extrabold leading-[1.2] xl:text-[38px]"><span className="block">{t('login.hero')}</span></h1>
+            <h1 className="stagger max-w-lg text-[32px] font-extrabold leading-[1.2] xl:text-[36px]"><span className="block">{t('login.hero')}</span></h1>
             <ul className="stagger space-y-3.5 text-[17px] text-sidebar-fg">
-              {[[Smartphone, 'login.f1'], [CalendarCheck2, 'login.f2'], [MessageCircle, 'login.f3']].map(([I, k]: any) => <li key={k} className="flex items-center gap-3.5"><span className="grid size-11 place-items-center rounded-2xl border border-white/10 bg-white/[.08] backdrop-blur"><I className="size-5 text-[#65DACA]" /></span>{t(k)}</li>)}
+              {[[Smartphone, 'login.f1'], [CalendarCheck2, 'login.f2'], [MessageCircle, 'login.f3']].map(([I, k]: any) => <li key={k} className="flex items-center gap-3.5"><span className="grid size-10 place-items-center rounded-lg border border-white/10 bg-white/[.06]"><I className="size-5 text-mint" /></span>{t(k)}</li>)}
             </ul>
           </div>
           <PhoneDemo />
@@ -84,7 +83,7 @@ export default function Login() {
         <div className="flex items-center justify-between"><span className="lg:hidden"><Logo /></span><span className="ms-auto"><PrefsToggles /></span></div>
         <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-10">
           <div className="surface rise p-8 sm:p-10">
-            <h2 className="text-[30px] font-extrabold tracking-tight">{t('login.title')}</h2><p className="mb-8 mt-2 text-muted">{t('login.sub')}</p>
+            <h2 className="text-[26px] font-extrabold tracking-tight">{t('login.title')}</h2><p className="mb-8 mt-2 text-muted">{t('login.sub')}</p>
             <Suspense><Form /></Suspense>
           </div>
         </div>

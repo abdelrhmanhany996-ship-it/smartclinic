@@ -32,7 +32,7 @@ function MedVoice({ lang, onParsed, label, compact }: { lang: string; onParsed: 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" onClick={s.on ? s.stop : s.start} aria-pressed={s.on} title={label ?? t('rx.dictMed')}
-        className={cx('inline-flex items-center gap-2 rounded-full font-bold transition', compact ? 'size-9 justify-center' : 'h-10 px-4 text-sm', s.on ? 'bg-[#B42318] text-white pulse' : 'bg-gradient-to-b from-[var(--primary-2)] to-[var(--primary)] text-primary-fg shadow-[var(--glow)] hover:brightness-105')}>
+        className={cx('inline-flex items-center gap-2 rounded-full font-bold transition', compact ? 'size-9 justify-center' : 'h-10 px-4 text-sm', s.on ? 'bg-[#B42318] text-white pulse' : 'btn-primary text-primary-fg')}>
         {s.on ? <Square className="size-4 fill-current" /> : <Mic className="size-4" />}{!compact && (s.on ? t('rx.listening') : label ?? t('rx.dictMed'))}
       </button>
       {s.on && <p aria-live="polite" dir="auto" className="min-w-0 flex-1 truncate rounded-full bg-surface px-3 py-1.5 text-xs text-muted"><span className="me-1 font-bold text-primary">{t('rx.heard')}</span>{s.interim || '…'}</p>}

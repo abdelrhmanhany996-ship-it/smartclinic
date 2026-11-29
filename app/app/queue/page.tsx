@@ -3,7 +3,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, CalendarDays, Hourglass, Search, Stethoscope, CheckCircle2, Play } from 'lucide-react';
 import { PageHeader } from '@/components/shell';
-import { Button, Card, CardHeader, Empty, Input, LiveDot, Ring, Select, Skeleton, StatTile, StatusChip, Time, cx, initials } from '@/components/ui';
+import { PulseLine, Button, Card, CardHeader, Empty, Input, LiveDot, Ring, Select, Skeleton, StatTile, StatusChip, Time, cx, initials } from '@/components/ui';
 import { usePrefs } from '@/components/providers';
 import { useLive } from '@/lib/client';
 import { useClinic } from '@/components/useClinic';
@@ -45,8 +45,8 @@ function Queue() {
         const sec = cur?.startedAt ? Math.max(0, Math.floor((nowTick - new Date(cur.startedAt).getTime()) / 1000)) : 0;
         const over = cur && sec / 60 > cur.durationMin;
         return cur ? (
-          <section className="hero-brand slide-up relative mb-5 overflow-hidden rounded-[28px] p-5 shadow-[var(--glow)] sm:p-7" aria-label={t('q.nowServing')}>
-            <div aria-hidden className="dot-grid absolute inset-0 opacity-20 [mask-image:linear-gradient(120deg,transparent_30%,black)]" />
+          <section className="hero-brand slide-up relative mb-5 overflow-hidden rounded-2xl p-5 shadow-[var(--glow)] sm:p-7" aria-label={t('q.nowServing')}>
+            <PulseLine className="pointer-events-none absolute inset-x-0 bottom-0 h-10 w-full text-mint opacity-30 rtl:-scale-x-100" />
             <div className="relative flex flex-wrap items-center gap-6">
               <Ring value={sec / 60 / cur.durationMin} size={104} stroke={9}><span className="tnum text-2xl font-extrabold">{String(Math.floor(sec / 60)).padStart(2, '0')}:{String(sec % 60).padStart(2, '0')}</span></Ring>
               <div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-widest opacity-80">{t('q.nowServing')}</p>

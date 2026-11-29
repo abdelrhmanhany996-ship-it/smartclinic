@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { CalendarDays, CalendarPlus, CheckCircle2, Clock, Hourglass, Stethoscope, Timer, UserRoundX } from 'lucide-react';
-import { Button, Card, CardHeader, Empty, LiveDot, Skeleton, StatTile, StatusChip, Time } from '@/components/ui';
+import { PulseLine, Button, Card, CardHeader, Empty, LiveDot, Skeleton, StatTile, StatusChip, Time } from '@/components/ui';
 import { usePrefs } from '@/components/providers';
 import { useLive } from '@/lib/client';
 import { useClinic } from '@/components/useClinic';
@@ -17,11 +17,11 @@ export default function Overview() {
   const late = data ? Math.max(0, ...data.queues.map((q: any) => q.delayMin)) : 0;
   return (
     <>
-      <section className="hero-brand rise relative mb-6 overflow-hidden rounded-[28px] p-6 shadow-[var(--glow)] sm:p-8">
-        <div aria-hidden className="dot-grid absolute inset-0 opacity-20 [mask-image:linear-gradient(120deg,transparent_30%,black)]" />
+      <section className="hero-brand rise relative mb-6 overflow-hidden rounded-2xl p-6 sm:p-7">
+        <PulseLine className="pointer-events-none absolute inset-x-0 bottom-0 h-10 w-full text-mint opacity-30 rtl:-scale-x-100" />
         <div className="relative flex flex-wrap items-end justify-between gap-6">
-          <div><p className="text-sm font-semibold opacity-85">{greet}{me.data?.user?.name ? `, ${me.data.user.name.split(' ')[0]}` : ''}</p>
-            <h1 className="mt-1 max-w-xl text-[28px] font-extrabold leading-tight sm:text-[36px]">{t('ov.today')}</h1>
+          <div><p className="text-sm font-semibold text-mint">{greet}{me.data?.user?.name ? `, ${me.data.user.name.split(' ')[0]}` : ''}</p>
+            <h1 className="mt-1 max-w-xl text-[24px] font-extrabold leading-tight sm:text-[30px]">{t('ov.today')}</h1>
             <div className="mt-4 flex flex-wrap items-center gap-2"><LiveDot ok={connected} />
               {late >= 10 && <span className="chip chip-waiting"><Clock className="size-3" />{t('ov.delay')} +{late} {t('common.min')}</span>}</div></div>
           <div className="flex flex-wrap gap-2.5">
@@ -48,14 +48,14 @@ export default function Overview() {
               const pct = q.total ? Math.round((q.done / q.total) * 100) : 0; const late = q.delayMin >= 10;
               return (
                 <Link key={q.doctor.id} href={`/app/queue?doctor=${q.doctor.id}`} className="surface group relative block overflow-hidden p-5 transition duration-200 hover:-translate-y-1 hover:border-primary/40">
-                  <div aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: late ? 'var(--wait-fg)' : 'linear-gradient(90deg, var(--primary-2), var(--primary))' }} />
+                  <div aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: late ? 'var(--wait-fg)' : 'var(--primary)' }} />
                   <div className="flex items-center gap-3.5">
-                    <span className="grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-[var(--primary-2)] to-[var(--primary)] text-lg font-extrabold text-[var(--primary-fg)] shadow-[var(--glow)]">{q.doctor.code}</span>
+                    <span className="grid size-11 place-items-center rounded-lg bg-primary text-lg font-extrabold text-primary-fg">{q.doctor.code}</span>
                     <div className="min-w-0 flex-1"><p className="truncate font-bold">{docName(q.doctor)}</p><p className="text-xs text-muted">{q.waiting} {t('ov.waitingCount')}</p></div>
                     <span className={`chip ${late ? 'chip-waiting' : 'chip-completed'}`}>{late ? `+${q.delayMin} ${t('common.min')}` : t('ov.onTime')}</span>
                   </div>
                   <div className="mt-4"><div className="mb-1.5 flex justify-between text-xs font-semibold text-muted"><span>{t('ov.progress')}</span><span className="tnum">{q.done} {t('ov.of')} {q.total} · {pct}%</span></div>
-                    <div className="h-2 overflow-hidden rounded-full bg-surface"><div className="h-full rounded-full bg-gradient-to-r from-[var(--primary-2)] to-[var(--primary)] transition-all duration-700" style={{ width: `${pct}%` }} /></div></div>
+                    <div className="h-2 overflow-hidden rounded-full bg-surface"><div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${pct}%` }} /></div></div>
                   <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                     <div className="rounded-xl bg-surface p-3"><p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{t('ov.current')}</p>{q.current ? <p className="mt-0.5 truncate font-bold">{q.current.ticket} · {q.current.patient}</p> : <p className="mt-0.5 text-muted">{t('ov.idle')}</p>}</div>
                     <div className="rounded-xl bg-surface p-3"><p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{t('ov.next')}</p>{q.next ? <p className="mt-0.5 truncate font-bold">{q.next.ticket} · {q.next.patient}</p> : <p className="mt-0.5 text-muted">{t('ov.noNext')}</p>}</div>

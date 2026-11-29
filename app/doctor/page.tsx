@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, FileText, HeartPulse, Hourglass, Pill, Play, Stethoscope, Timer, UserRound } from 'lucide-react';
 import { PageHeader } from '@/components/shell';
-import { Button, Card, CardHeader, Empty, LiveDot, Ring, Skeleton, StatTile, StatusChip, Time, cx, initials } from '@/components/ui';
+import { PulseLine, Button, Card, CardHeader, Empty, LiveDot, Ring, Skeleton, StatTile, StatusChip, Time, cx, initials } from '@/components/ui';
 import { VitalsBadge, VitalsGrid } from '@/components/vitals';
 import { usePrefs } from '@/components/providers';
 import { useLive } from '@/lib/client';
@@ -67,8 +67,8 @@ export default function DoctorHome() {
             <Card><Empty icon={<UserRound className="size-10" />} title={t('dr.noCurrent')} sub={t('dw.pick')} /></Card>
           ) : (
             <>
-              <section className={cx('slide-up relative overflow-hidden rounded-[28px] p-5 sm:p-6', selected.status === 'in_consultation' ? 'hero-brand shadow-[var(--glow)]' : 'surface')} aria-label={t('dw.snapshot')}>
-                {selected.status === 'in_consultation' && <div aria-hidden className="dot-grid absolute inset-0 opacity-20 [mask-image:linear-gradient(120deg,transparent_30%,black)]" />}
+              <section className={cx('slide-up relative overflow-hidden rounded-2xl p-5 sm:p-6', selected.status === 'in_consultation' ? 'hero-brand shadow-[var(--glow)]' : 'surface')} aria-label={t('dw.snapshot')}>
+                {selected.status === 'in_consultation' && <PulseLine className="pointer-events-none absolute inset-x-0 bottom-0 h-10 w-full text-mint opacity-30 rtl:-scale-x-100" />}
                 <div className="relative flex flex-wrap items-center gap-5">
                   {selected.status === 'in_consultation'
                     ? <Ring value={secs / 60 / selected.durationMin} size={96} stroke={8}><span className={cx('tnum text-xl font-extrabold', over && 'text-[#FFE08A]')}>{String(Math.floor(secs / 60)).padStart(2, '0')}:{String(secs % 60).padStart(2, '0')}</span></Ring>
