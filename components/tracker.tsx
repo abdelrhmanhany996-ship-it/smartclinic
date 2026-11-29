@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlarmClock, BellRing, CalendarCheck2, CheckCircle2, Clock4, Download, MapPin, Phone, Share, Smartphone, Stethoscope, UserX, XCircle, Bell, Hourglass, Footprints, ShieldCheck } from 'lucide-react';
-import { Logo, PrefsToggles, Skeleton, cx, LiveDot } from './ui';
+import { Logo, PrefsToggles, Ring, Skeleton, cx, LiveDot } from './ui';
 import { usePrefs } from './providers';
 import { api, useLive } from '@/lib/client';
 import { fmtTime } from '@/lib/i18n';
@@ -69,7 +69,7 @@ export default function Tracker({ token }: { token: string }) {
 
   const date = new Date(a.date + 'T12:00:00Z').toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   return (
-    <div className="min-h-dvh bg-surface">
+    <div className="min-h-dvh">
       <header className="sticky top-0 z-30 text-white shadow-md" style={{ background: brand }}>
         <div className="mx-auto flex max-w-md items-center justify-between px-4 py-3"><div className="min-w-0"><p className="truncate text-[15px] font-bold leading-tight">{clinicName}</p><p className="truncate text-xs opacity-85">{clinic.tagline}</p></div>
           <div className="flex items-center gap-1 [&_button]:!text-white [&_button:hover]:!bg-white/15"><PrefsToggles /></div></div>
@@ -87,27 +87,41 @@ export default function Tracker({ token }: { token: string }) {
           {hero && <div className={cx('slide-up flex items-start gap-4 rounded-2xl p-5', toneCls[hero.tone], hero.tone === 'turn' && 'pulse')} role="status"><div className="mt-0.5">{hero.icon}</div><div><p className="text-lg font-bold leading-tight">{hero.title}</p>{hero.sub && <p className="mt-1 text-sm opacity-90">{hero.sub}</p>}</div></div>}
 
           {/* ticket + live position */}
-          <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
-            <div className="flex items-center justify-between px-5 pt-5"><div><p className="text-xs font-medium text-muted">{t('tr.yourQueue')}</p><p className="text-5xl font-extrabold tracking-tight" style={{ color: brand }}>{a.ticket}</p></div>
-              <span className={`chip chip-${a.status}`}>{t(`status.${a.status}`)}</span></div>
-            {live && q.isToday && <div className="px-5 pb-5 pt-4">
-              <div className="flex items-end gap-3"><span className="text-6xl font-extrabold leading-none tabular-nums" key={q.ahead} style={{ animation: 'pop .3s ease-out' }}>{q.ahead}</span><span className="pb-1.5 text-lg font-semibold text-muted">{q.ahead === 1 ? t('tr.aheadOne') : t('tr.ahead')}</span></div>
-              <div className="mt-4 flex flex-wrap items-center gap-1.5" aria-hidden>{Array.from({ length: Math.min(q.ahead, 8) }).map((_, i) => <span key={i} className="grid size-7 place-items-center rounded-full bg-surface text-muted"><Hourglass className="size-3.5" /></span>)}{q.ahead > 8 && <span className="text-xs text-muted">+{q.ahead - 8}</span>}<span className="grid size-7 place-items-center rounded-full text-white" style={{ background: brand }}><CheckCircle2 className="size-4" /></span></div>
-              {q.nowServing && <p className="mt-3 text-sm text-muted">{t('tr.nowServing')}: <b className="text-ink">{q.nowServing}</b></p>}
-            </div>}
-            {!q.isToday && live && <p className="px-5 pb-5 pt-3 text-sm text-muted">{t('tr.futureDay', { date })}</p>}
-            {a.status === 'in_consultation' && <p className="px-5 pb-5 pt-3 text-sm font-semibold text-[#12724A]">{t('tr.inRoom')}</p>}
+          <section className="slide-up relative overflow-hidden rounded-[28px] p-5 text-white shadow-[0_24px_50px_-20px_rgba(0,0,0,.45)]" style={{ background: `radial-gradient(420px 220px at 100% 0%, rgba(255,255,255,.28), transparent 60%), linear-gradient(140deg, ${brand}, color-mix(in srgb, ${brand} 55%, #06222B))` }}>
+            <div aria-hidden className="dot-grid absolute inset-0 opacity-20 [mask-image:linear-gradient(130deg,transparent_35%,black)]" />
+            <div className="relative">
+              <div className="flex items-start justify-between gap-3">
+                <div><p className="text-xs font-semibold uppercase tracking-widest opacity-80">{t('tr.yourQueue')}</p><p className="text-[56px] font-extrabold leading-none tracking-tight">{a.ticket}</p></div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-bold backdrop-blur"><span className={cx('size-1.5 rounded-full bg-current', a.status === 'in_consultation' && 'pulse')} />{t(`status.${a.status}`)}</span>
+              </div>
+              {live && q.isToday && (
+                <div className="mt-5 flex items-center gap-5">
+                  <Ring value={1 / ((q.ahead ?? 0) + 1)} size={112} stroke={10} className="shrink-0">
+                    <span key={q.ahead} className="block" style={{ animation: 'pop .35s ease-out' }}><span className="tnum block text-[40px] font-extrabold leading-none">{q.ahead}</span><span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide opacity-80">{q.ahead === 1 ? t('tr.aheadOne') : t('tr.ahead')}</span></span>
+                  </Ring>
+                  <div className="min-w-0 space-y-1.5 text-sm">
+                    {minsLeft != null && <p><span className="tnum text-2xl font-extrabold">≈ {minsLeft}</span> <span className="opacity-85">{t('common.min')}</span></p>}
+                    {q.nowServing && <p className="opacity-90">{t('tr.nowServing')}: <b>{q.nowServing}</b></p>}
+                    <div className="flex flex-wrap gap-1" aria-hidden>{Array.from({ length: Math.min(q.ahead, 8) }).map((_, i) => <span key={i} className="grid size-6 place-items-center rounded-full bg-white/20"><Hourglass className="size-3" /></span>)}{q.ahead > 8 && <span className="text-xs">+{q.ahead - 8}</span>}<span className="grid size-6 place-items-center rounded-full bg-white text-[#06222B]"><CheckCircle2 className="size-3.5" /></span></div>
+                  </div>
+                </div>)}
+              {!q.isToday && live && <p className="mt-4 text-sm opacity-90">{t('tr.futureDay', { date })}</p>}
+              {a.status === 'in_consultation' && <p className="mt-4 rounded-2xl bg-white/20 p-3 text-sm font-bold backdrop-blur">{t('tr.inRoom')}</p>}
+              {(() => { const step = { booked: 0, checked_in: 1, skipped: 1, in_consultation: 2, completed: 3 }[a.status as string]; if (step == null) return null;
+                const labels = [t('status.booked'), t('status.checked_in'), t('status.in_consultation'), t('status.completed')];
+                return <ol className="mt-6 grid grid-cols-4 gap-1.5" aria-label={t('tr.progress')}>{labels.map((l, i) => <li key={i} className="text-center"><div className={cx('h-1.5 rounded-full transition-all duration-500', i <= step ? 'bg-white' : 'bg-white/25')} /><p className={cx('mt-1.5 text-[10px] font-bold leading-tight', i === step ? 'opacity-100' : 'opacity-60')}>{l}</p></li>)}</ol>; })()}
+            </div>
           </section>
 
           {/* original vs estimated — always separate */}
           <section className="grid grid-cols-2 gap-3">
-            <div className="rounded-2xl border border-line bg-card p-4"><p className="flex items-center gap-1.5 text-xs font-medium text-muted"><CalendarCheck2 className="size-4" />{t('tr.original')}</p><p className="mt-1 text-2xl font-bold tabular-nums">{fmtTime(a.time, locale)}</p><p className="text-xs text-muted">{date}</p></div>
-            <div className={cx('rounded-2xl border p-4', delayed ? 'border-[var(--wait-fg)]/40 bg-[var(--wait-bg)]' : 'border-line bg-card')}><p className={cx('flex items-center gap-1.5 text-xs font-medium', delayed ? 'text-[var(--wait-fg)]' : 'text-muted')}><Clock4 className="size-4" />{t('tr.estimated')}</p>
+            <div className="surface p-4"><p className="flex items-center gap-1.5 text-xs font-medium text-muted"><CalendarCheck2 className="size-4" />{t('tr.original')}</p><p className="mt-1 text-2xl font-bold tabular-nums">{fmtTime(a.time, locale)}</p><p className="text-xs text-muted">{date}</p></div>
+            <div className={cx('p-4', delayed ? 'rounded-[20px] border border-[var(--wait-fg)]/40 bg-[var(--wait-bg)]' : 'surface')}><p className={cx('flex items-center gap-1.5 text-xs font-medium', delayed ? 'text-[var(--wait-fg)]' : 'text-muted')}><Clock4 className="size-4" />{t('tr.estimated')}</p>
               <p className={cx('mt-1 text-2xl font-bold tabular-nums', delayed && 'text-[var(--wait-fg)]')}>{live && q.estimatedTime ? fmtTime(q.estimatedTime, locale) : '—'}</p>
               <p className={cx('text-xs', delayed ? 'font-semibold text-[var(--wait-fg)]' : 'text-muted')}>{live && q.isToday ? (delayed ? t('tr.delayedBy', { n: q.delayMin }) : minsLeft != null ? `≈ ${minsLeft} ${t('common.min')}` : t('tr.onTime')) : ' '}</p></div>
           </section>
 
-          <section className="divide-y divide-line rounded-2xl border border-line bg-card text-sm">
+          <section className="surface divide-y divide-line/70 text-sm">
             <Row k={t('tr.doctor')} v={<span>{docName}<span className="block text-xs text-muted">{spec}</span></span>} />
             <Row k={t('tr.visit')} v={t(`visit.${a.visitType}`)} />
             {a.reason && <Row k={t('pt.notes')} v={<span dir="auto" className="whitespace-pre-wrap">{a.reason}</span>} />}
@@ -117,7 +131,7 @@ export default function Tracker({ token }: { token: string }) {
           <Install brand={brand} />
           <Push token={token} pushKey={data.pushKey} />
 
-          <section className="rounded-2xl border border-line bg-card p-5">
+          <section className="surface p-5">
             <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted">{t('tr.clinic')}</p>
             <p className="font-bold">{clinicName}</p>
             {clinic.address && <p className="mt-1 flex items-start gap-2 text-sm text-muted"><MapPin className="mt-0.5 size-4 shrink-0" />{clinic.address}</p>}

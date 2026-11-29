@@ -9,7 +9,7 @@ import { Dictate } from '@/components/dictate';
 import { AddPatientModal } from '@/components/patient-form';
 import { RxPrint, ageOf, rxLabels, RxPrintData } from '@/components/rx-print';
 import { usePrefs } from '@/components/providers';
-import { api, useLive } from '@/lib/client';
+import { api, openBlank, useLive } from '@/lib/client';
 import { useClinic } from '@/components/useClinic';
 import { ShareModal, useActions } from '@/components/queue-parts';
 
@@ -55,7 +55,7 @@ function PatientRecord() {
   const liveAppt = useMemo(() => { const v: any[] = data?.visits ?? []; return v.find((x) => x.id === apptId && LIVE.includes(x.status)) ?? v.find((x) => LIVE.includes(x.status)) ?? null; }, [data, apptId]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Opens the patient's WhatsApp chat; with an active booking the message already carries the private app link. */
   const openWhatsApp = async () => {
-    const win = window.open('about:blank', '_blank'); // opened inside the click so the browser does not block it
+    const win = openBlank(); // opened inside the click so the browser does not block it
     try {
       const live = data.visits.find((v: any) => ['booked', 'checked_in', 'in_consultation', 'skipped'].includes(v.status));
       const url = live ? (await api<any>(`/api/appointments/${live.id}/share`)).whatsappUrl : `https://wa.me/${p.phone.replace(/\D/g, '')}`;

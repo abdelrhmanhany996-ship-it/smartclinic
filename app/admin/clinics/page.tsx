@@ -12,6 +12,8 @@ export default function Clinics() {
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ name: '', slug: '', plan: 'trial', ownerName: '', ownerEmail: '', ownerPassword: '', language: 'en' });
   const create = async () => { setBusy(true); try { await api('/api/admin/clinics', { body: f }); setOpen(false); c.reload(); toast(t('common.saved')); } catch (e: any) { toast(e.message, 'err'); } finally { setBusy(false); } };
+  const [del, setDel] = useState<any>(null); const [slug, setSlug] = useState('');
+  const remove = async () => { try { await api(`/api/admin/clinics/${del.id}`, { method: 'DELETE', body: { confirm: slug } }); setDel(null); setSlug(''); c.reload(); toast(t('common.saved')); } catch (e: any) { toast(e.message, 'err'); } };
   const toggle = async (x: any) => { try { await api(`/api/admin/clinics/${x.id}`, { method: 'PATCH', body: { status: x.status === 'active' ? 'suspended' : 'active' } }); c.reload(); } catch (e: any) { toast(e.message, 'err'); } };
   return (
     <>
@@ -22,7 +24,8 @@ export default function Clinics() {
           <td className="px-4 py-3"><span className="me-2 inline-block size-3 rounded-full align-middle" style={{ background: x.brandColor }} /><span className="font-semibold">{x.name}</span><p className="ms-5 text-xs text-muted">{x.slug}</p></td>
           <td className="px-4 py-3 capitalize">{x.plan}</td><td className="px-4 py-3">{x.doctors}</td><td className="px-4 py-3">{x.users}</td><td className="px-4 py-3">{x.appointments}</td>
           <td className="px-4 py-3"><span className={`chip ${x.status === 'active' ? 'chip-completed' : 'chip-cancelled'}`}>{x.status === 'active' ? t('common.enabled') : t('ad.suspended')}</span></td>
-          <td className="px-4 py-3 text-end"><Button size="sm" variant={x.status === 'active' ? 'secondary' : 'soft'} onClick={() => toggle(x)}>{x.status === 'active' ? t('ad.suspend') : t('ad.activate')}</Button></td></tr>)}</tbody></table></Card>
+          <td className="px-4 py-3 text-end"><Button size="sm" variant={x.status === 'active' ? 'secondary' : 'soft'} onClick={() => toggle(x)}>{x.status === 'active' ? t('ad.suspend') : t('ad.activate')}</Button> <Button size="sm" variant="ghost" className="!text-danger" onClick={() => { setDel(x); setSlug(''); }}>{t('ad.delete')}</Button></td></tr>)}</tbody></table></Card>
+      <Modal open={!!del} onClose={() => setDel(null)} title={`${t('ad.delete')} · ${del?.name ?? ''}`}><div className="space-y-4"><p className="text-sm">{t('ad.deleteWarn')} <code className="rounded bg-surface px-1.5 py-0.5 font-bold">{del?.slug}</code></p><Input dir="ltr" value={slug} onChange={(e) => setSlug(e.target.value)} /><Button variant="danger" className="w-full" disabled={slug !== del?.slug} onClick={remove}>{t('ad.delete')}</Button></div></Modal>
       <Modal open={open} onClose={() => setOpen(false)} title={t('ad.newClinic')}>
         <div className="space-y-4">
           <Field label={t('st.name')}>{(id) => <Input id={id} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value, slug: f.slug || e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') })} />}</Field>

@@ -4,7 +4,7 @@ import { Button, Field, Input, Modal, Select, Textarea, cx } from './ui';
 import { ShareBody } from './queue-parts';
 import { PatientFields, PatientValues, blankPatient } from './patient-fields';
 import { usePrefs } from './providers';
-import { api } from '@/lib/client';
+import { api, openBlank } from '@/lib/client';
 import { dayOffKey } from '@/lib/schedule';
 
 const CHIPS = ['consultation', 'follow_up', 'xray', 'lab'] as const;
@@ -37,7 +37,7 @@ export function AddPatientModal({ open, onClose, onCreated, doctors, myDoctorId,
   const save = async () => {
     setBusy(true); setErr('');
     // open the window synchronously (inside the click) so the browser does not block it; navigate once we have the link
-    const win = hasVisit && f.channel !== 'link' ? window.open('about:blank', '_blank') : null;
+    const win = hasVisit && f.channel !== 'link' ? openBlank() : null;
     try {
       let share: any = null; let patientId = edit?.patientId ?? '';
       if (!edit) { share = await api<any>('/api/appointments', { body: visitBody() }); patientId = share.patientId; }

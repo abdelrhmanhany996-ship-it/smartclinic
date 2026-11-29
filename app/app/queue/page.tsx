@@ -1,9 +1,9 @@
 'use client';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { AlertTriangle, CalendarDays, Hourglass, Search, Stethoscope, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Hourglass, Search, Stethoscope, CheckCircle2, Play } from 'lucide-react';
 import { PageHeader } from '@/components/shell';
-import { Card, CardHeader, Empty, Input, LiveDot, Select, Skeleton, StatTile, StatusChip, Time, cx } from '@/components/ui';
+import { Button, Card, CardHeader, Empty, Input, LiveDot, Ring, Select, Skeleton, StatTile, StatusChip, Time, cx, initials } from '@/components/ui';
 import { usePrefs } from '@/components/providers';
 import { useLive } from '@/lib/client';
 import { useClinic } from '@/components/useClinic';
@@ -39,6 +39,30 @@ function Queue() {
         <StatTile tone="green" icon={<CheckCircle2 />} label={t('ov.completed')} value={data ? count(['completed']) : '–'} />
       </div>
       {data && isToday && data.delayMin >= 10 && <div role="status" className="mb-5 flex items-center gap-3 rounded-xl bg-[var(--wait-bg)] px-4 py-3 text-sm font-medium text-[var(--wait-fg)]"><AlertTriangle className="size-5 shrink-0" />{t('q.delayBanner', { n: data.delayMin })}</div>}
+      {data && isToday && (() => {
+        const cur = data.items.find((i: any) => i.status === 'in_consultation');
+        const nxt = data.items.filter((i: any) => ['booked', 'checked_in'].includes(i.status)).sort((a: any, b: any) => (a.ahead ?? 0) - (b.ahead ?? 0))[0];
+        const sec = cur?.startedAt ? Math.max(0, Math.floor((nowTick - new Date(cur.startedAt).getTime()) / 1000)) : 0;
+        const over = cur && sec / 60 > cur.durationMin;
+        return cur ? (
+          <section className="hero-brand slide-up relative mb-5 overflow-hidden rounded-[28px] p-5 shadow-[var(--glow)] sm:p-7" aria-label={t('q.nowServing')}>
+            <div aria-hidden className="dot-grid absolute inset-0 opacity-20 [mask-image:linear-gradient(120deg,transparent_30%,black)]" />
+            <div className="relative flex flex-wrap items-center gap-6">
+              <Ring value={sec / 60 / cur.durationMin} size={104} stroke={9}><span className="tnum text-2xl font-extrabold">{String(Math.floor(sec / 60)).padStart(2, '0')}:{String(sec % 60).padStart(2, '0')}</span></Ring>
+              <div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-widest opacity-80">{t('q.nowServing')}</p>
+                <p className="mt-1 flex items-center gap-3 text-[30px] font-extrabold leading-tight"><span className="rounded-xl bg-white/20 px-3 py-0.5 backdrop-blur">{cur.ticket}</span><span className="truncate">{cur.patient}</span></p>
+                <p className="mt-1 text-sm opacity-85">{t(`visit.${cur.visitType}`)} · {cur.durationMin} {t('common.min')}{over && ` · ${t('ov.delay')}`}</p></div>
+              <Button size="lg" className="!border !border-white/40 !bg-white !text-[#06222B] !shadow-none hover:!bg-white/90" icon={<CheckCircle2 className="size-5" />} loading={busy === cur.id + 'end'} onClick={() => run(cur.id, 'end')}>{t('act.end')}</Button>
+            </div>
+          </section>
+        ) : (
+          <section className="surface slide-up mb-5 flex flex-wrap items-center gap-4 p-5 sm:p-6">
+            <span className="grid size-14 place-items-center rounded-2xl bg-primary-soft text-primary"><Stethoscope className="size-7" /></span>
+            <div className="min-w-0 flex-1"><p className="text-lg font-extrabold">{t('ov.idle')}</p><p className="text-sm text-muted">{nxt ? `${t('ov.next')}: ${nxt.ticket} · ${nxt.patient}` : t('ov.noNext')}</p></div>
+            {nxt && <Button size="lg" icon={<Play className="size-5" />} loading={busy === nxt.id + 'start'} onClick={() => run(nxt.id, 'start')}>{t('act.start')}</Button>}
+          </section>
+        );
+      })()}
       <Card>
         <CardHeader title={t('q.title')} sub={data ? `${t('q.avgConsult')}: ${data.doctor.effectiveAvg} ${t('common.min')}` : undefined} right={
           <div className="flex flex-wrap items-center gap-2">
@@ -56,9 +80,9 @@ function Queue() {
                 const late = it.status === 'booked' && isToday && it.estTime && it.time < data.now;
                 const elapsed = it.status === 'in_consultation' && it.startedAt ? Math.max(0, Math.floor((nowTick - new Date(it.startedAt).getTime()) / 60000)) : null;
                 return (
-                  <tr key={it.id} className={cx('transition-colors', it.status === 'in_consultation' && 'bg-[var(--consult-bg)]/40', ['completed', 'cancelled', 'no_show'].includes(it.status) && 'opacity-60')}>
-                    <td className="px-4 py-3 font-bold tabular-nums">{it.ticket}</td>
-                    <td className="px-4 py-3"><p className="font-medium">{it.patient}</p><p dir="ltr" className="text-start text-xs text-muted">{it.phone}</p></td>
+                  <tr key={it.id} className={cx('transition-colors', it.status === 'in_consultation' && 'bg-[var(--consult-bg)]/50', ['completed', 'cancelled', 'no_show'].includes(it.status) && 'opacity-60')}>
+                    <td className="px-4 py-3"><span className="tnum rounded-lg bg-surface px-2.5 py-1 font-extrabold">{it.ticket}</span></td>
+                    <td className="px-4 py-3"><div className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-extrabold text-primary">{initials(it.patient)}</span><div><p className="font-semibold">{it.patient}</p><p dir="ltr" className="text-start text-xs text-muted">{it.phone}</p></div></div></td>
                     <td className="px-4 py-3 tabular-nums"><Time v={it.time} /></td>
                     <td className="px-4 py-3 tabular-nums">{live && it.status !== 'in_consultation' && isToday ? <span className={cx(it.delayMin >= 10 && 'font-semibold text-[var(--wait-fg)]')}><Time v={it.estTime} />{it.delayMin >= 5 && <span className="ms-1 text-xs">(+{it.delayMin})</span>}</span> : it.status === 'in_consultation' ? <span className="text-xs text-muted">{elapsed}′ / {it.durationMin}′</span> : '—'}</td>
                     <td className="px-4 py-3 tabular-nums">{live && it.ahead != null && it.status !== 'in_consultation' ? it.ahead : '—'}</td>

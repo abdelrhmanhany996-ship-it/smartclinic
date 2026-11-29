@@ -210,12 +210,13 @@ export async function createAppointment(s: Session, input: NewAppt) {
   return appointmentShare(clinicId, appt.id);
 }
 
-export async function appointmentShare(clinicId: string, id: string, lang?: Lang) {
+export async function appointmentShare(clinicId: string, id: string, lang?: Lang, onlyDoctorId?: string | null) {
   const clinic = await getClinic(clinicId);
   const r = await q1<any>(
     `select a.*, to_char(a.appt_time,'HH24:MI') t, p.full_name, p.phone, d.name dname, d.name_ar dname_ar from appointments a
        join patients p on p.id=a.patient_id join doctors d on d.id=a.doctor_id where a.id=$1 and a.clinic_id=$2`, [id, clinicId]);
   if (!r) throw bad('Appointment not found', 404);
+  if (onlyDoctorId && r.doctor_id !== onlyDoctorId) throw bad('Not your patient', 403); // a doctor may only fetch links for their own patients
   const l: Lang = lang ?? (clinic.settings.language === 'ar' ? 'ar' : 'en');
   const link = trackLink(r.token);
   const text = confirmationMessage({ clinic: l === 'ar' && clinic.name_ar ? clinic.name_ar : clinic.name, doctor: l === 'ar' && r.dname_ar ? r.dname_ar : r.dname, date: String(r.appt_date), time: r.t, ticket: r.ticket_code, link, patient: r.full_name, lang: l });
@@ -344,7 +345,7 @@ export async function overview(clinicId: string, date?: string) {
   const c = await q<any>(`select status, count(*)::int n from appointments where clinic_id=$1 and appt_date=$2 group by 1`, [clinicId, day]);
   const n = (s: string[]) => c.filter((x) => s.includes(x.status)).reduce((t, x) => t + x.n, 0);
   const docs = await q<any>('select id,name,name_ar,code,specialty from doctors where clinic_id=$1 and active order by code', [clinicId]);
-  const queues = await Promise.all(docs.map(async (d) => { const s = await queueSnapshot(clinicId, d.id, day); return { doctor: d, delayMin: s.delayMin, current: s.items.find((i) => i.status === 'in_consultation') ?? null, next: s.items.find((i) => i.ahead === 0) ?? null, waiting: s.items.filter((i) => ['booked', 'checked_in'].includes(i.status)).length }; }));
+  const queues = await Promise.all(docs.map(async (d) => { const s = await queueSnapshot(clinicId, d.id, day); return { doctor: d, done: s.items.filter((i) => i.status === 'completed').length, total: s.items.filter((i) => i.status !== 'cancelled').length, delayMin: s.delayMin, current: s.items.find((i) => i.status === 'in_consultation') ?? null, next: s.items.find((i) => i.ahead === 0) ?? null, waiting: s.items.filter((i) => ['booked', 'checked_in'].includes(i.status)).length }; }));
   return { date: day, total: n(['booked', 'checked_in', 'in_consultation', 'completed', 'skipped', 'no_show', 'cancelled']) - n(['cancelled']), waiting: n(['booked', 'checked_in', 'skipped']), inConsultation: n(['in_consultation']), completed: n(['completed']), noShow: n(['no_show']), cancelled: n(['cancelled']), queues };
 }
 

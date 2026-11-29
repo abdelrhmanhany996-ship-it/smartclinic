@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, FileText, Hourglass, Play, Stethoscope, Timer, UserRound } from 'lucide-react';
 import { PageHeader } from '@/components/shell';
-import { Button, Card, CardHeader, Empty, LiveDot, Skeleton, StatTile, StatusChip, Time } from '@/components/ui';
+import { Button, Card, CardHeader, Empty, LiveDot, Ring, Skeleton, StatTile, StatusChip, Time } from '@/components/ui';
 import { usePrefs } from '@/components/providers';
 import { useLive } from '@/lib/client';
 import { RowActions, useActions } from '@/components/queue-parts';
@@ -29,15 +29,26 @@ export default function DoctorHome() {
         <StatTile tone="blue" icon={<Timer />} label={t('q.avgConsult')} value={data ? `${data.doctor.effectiveAvg}′` : '–'} />
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card className={current ? 'border-primary/50 ring-1 ring-primary/30' : ''}>
-          <CardHeader title={t('dr.current')} right={current && <StatusChip status="in_consultation" />} />
-          {!data ? <Skeleton className="m-5 h-32" /> : current ? <div className="p-6">
-            <div className="flex items-center gap-4"><span className="grid size-16 place-items-center rounded-2xl bg-primary text-xl font-bold text-primary-fg">{current.ticket}</span>
-              <div><Link href={`/doctor/patients/${current.patientId}?appt=${current.id}`} className="text-2xl font-bold hover:text-primary hover:underline">{current.patient}</Link><p className="text-sm text-muted">{t(`visit.${current.visitType}`)}</p></div></div>
-            <div className="mt-5 flex items-end justify-between"><div><p className="text-xs text-muted">{t('dr.elapsed')}</p><p className={`text-4xl font-bold tabular-nums ${over ? 'text-[var(--wait-fg)]' : ''}`}>{mm}:{ss}</p></div>
-              <div className="flex gap-2"><Link href={`/doctor/patients/${current.patientId}?appt=${current.id}`}><Button size="lg" variant="secondary" icon={<FileText className="size-5" />}>{t('dr.openRecord')}</Button></Link><Button size="lg" icon={<CheckCircle2 className="size-5" />} loading={busy === current.id + 'end'} onClick={() => run(current.id, 'end')}>{t('act.end')}</Button></div></div></div>
-            : <Empty icon={<UserRound className="size-10" />} title={t('dr.noCurrent')} />}
-        </Card>
+        {current ? (
+          <section className="hero-brand slide-up relative overflow-hidden rounded-[28px] p-6 shadow-[var(--glow)]" aria-label={t('dr.current')}>
+            <div aria-hidden className="dot-grid absolute inset-0 opacity-20 [mask-image:linear-gradient(120deg,transparent_30%,black)]" />
+            <div className="relative">
+              <div className="flex items-center justify-between"><p className="text-xs font-bold uppercase tracking-widest opacity-80">{t('dr.current')}</p><span className="chip chip-in_consultation !bg-white/20 !text-current backdrop-blur">{t('status.in_consultation')}</span></div>
+              <div className="mt-4 flex flex-wrap items-center gap-5">
+                <Ring value={secs / 60 / current.durationMin} size={112} stroke={9}><span className={`tnum text-2xl font-extrabold ${over ? 'text-[#FFE08A]' : ''}`}>{mm}:{ss}</span></Ring>
+                <div className="min-w-0 flex-1"><p className="flex flex-wrap items-center gap-2 text-[28px] font-extrabold leading-tight"><span className="rounded-xl bg-white/20 px-3 py-0.5 text-2xl backdrop-blur">{current.ticket}</span>
+                  <Link href={`/doctor/patients/${current.patientId}?appt=${current.id}`} className="hover:underline">{current.patient}</Link></p>
+                  <p className="mt-1 text-sm opacity-85">{t(`visit.${current.visitType}`)}{current.reason ? ` — ${current.reason}` : ''}</p></div>
+              </div>
+              <div className="mt-6 flex flex-wrap justify-end gap-2.5">
+                <Link href={`/doctor/patients/${current.patientId}?appt=${current.id}`}><Button size="lg" className="!border !border-white/40 !bg-white/15 !shadow-none backdrop-blur hover:!bg-white/25" icon={<FileText className="size-5" />}>{t('dr.openRecord')}</Button></Link>
+                <Button size="lg" className="!border-0 !bg-white !text-[#06222B] !shadow-none hover:!bg-white/90" icon={<CheckCircle2 className="size-5" />} loading={busy === current.id + 'end'} onClick={() => run(current.id, 'end')}>{t('act.end')}</Button>
+              </div>
+            </div>
+          </section>
+        ) : (
+          <Card><CardHeader title={t('dr.current')} />{!data ? <Skeleton className="m-5 h-32" /> : <Empty icon={<UserRound className="size-10" />} title={t('dr.noCurrent')} />}</Card>
+        )}
         <Card>
           <CardHeader title={t('dr.next')} />
           {!data ? <Skeleton className="m-5 h-32" /> : next ? <div className="p-6">

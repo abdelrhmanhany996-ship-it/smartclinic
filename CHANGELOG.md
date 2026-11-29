@@ -71,3 +71,23 @@ Live: https://smartclinic-abdelrhman-se.vercel.app · Repo: abdelrhmanhany996-sh
 - Rotate the Supabase database password and your Super Admin password (both were shared in chat).
 - Demo accounts use the public password `Demo@123`; remove demo data before real use.
 - Patient links are secret 144-bit tokens; anyone with the link sees that patient's record.
+
+## 11. Security hardening + design refresh (2026-11-29)
+**Security (audit → fixes, each covered by an e2e test)**
+- Upgraded Next.js 15.5.9 → 15.5.29 (critical/high advisories: DoS, cache poisoning, CSP-nonce XSS), zod 3 → 4, sharp; remaining `npm audit` item is PostCSS bundled inside Next (build-time only, not reachable by attackers).
+- **Supabase Data API lock-down** (migration 005): RLS enabled on every table (deny-all) and no grants for `anon`/`authenticated`; `migrate` re-checks this on every deploy and fails the build if any table is exposed.
+- **Web-push SSRF closed:** subscription endpoints must be https on genuine push services (FCM, Mozilla, Apple, Windows); re-checked before sending; 5 devices per appointment; rate-limited.
+- **Sessions:** `AUTH_SECRET` is mandatory in production (no default secret); JWT carries issuer/audience and a `token_version`; every request re-checks user/role/clinic/suspension/version in the database; cookie is `__Host-` prefixed in production.
+- **Login:** constant-time for unknown accounts (was 67 ms vs 0 ms), account lock-out and per-IP limits stored in Postgres (works across serverless instances), failed logins are audited.
+- **Passwords:** self-service change (revokes all other sessions), strength rules for every create/reset path, admin reset/disable revokes sessions.
+- **CSRF:** Origin / Sec-Fetch-Site checks on every state-changing route, request-size cap, `Cache-Control: no-store` on API responses.
+- **Headers:** CSP with per-request nonce (no `unsafe-inline` scripts), HSTS, X-Frame-Options DENY, Permissions-Policy (microphone only for dictation), COOP.
+- **Access control:** doctors can no longer fetch private links of other doctors' patients and never receive patient links in queue/list responses.
+- **Other:** `window.opener` severed on WhatsApp/Telegram tabs; demo-account buttons hidden unless `NEXT_PUBLIC_DEMO_LOGINS=1`; super admin can delete a clinic (typed-slug confirmation).
+
+**Design**
+- New visual system: Plus Jakarta Sans + IBM Plex Sans Arabic (self-hosted), gradient/glow tokens for light and dark, glass surfaces, refined buttons/inputs/chips/modals.
+- Sidebar with clinic card, accent rail and user card; mobile bottom navigation.
+- Login with animated live-queue phone preview.
+- Overview: greeting hero + doctor "lanes" with day-progress bars. Live Queue: "Now serving" hero with timer ring. Doctor dashboard: current-patient hero with timer ring.
+- Patient app: brand-gradient ticket card, progress ring for patients ahead, ETA, 4-step progress.

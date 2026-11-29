@@ -45,3 +45,10 @@ export function useLive<T>(path: string | null, sse: string | null, opts: { poll
   }, [sse, load, opts.poll]);
   return { data, error, connected, reload: load, tick, setData };
 }
+
+/** Opens a blank tab inside a click handler (so it is not popup-blocked) with the opener link severed — the destination page can never reach back into this app. */
+export function openBlank(): Window | null {
+  const w = window.open('about:blank', '_blank');
+  if (w) { try { w.opener = null; } catch {} }
+  return w;
+}

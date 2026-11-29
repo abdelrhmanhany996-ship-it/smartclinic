@@ -236,6 +236,48 @@ async function main() {
   ok((await new Client().req('/api/auth/login', { email: slug + '@e2e.test', password: 'Passw0rd!x' })).status === 401, 'suspended clinic cannot log in');
   const al = (await q('select count(*)::int n from audit_logs where clinic_id is not null'))[0].n; ok(al > 5, `audit log recorded actions (${al} entries)`);
 
+  console.log('\n[12] Security hardening');
+  const post = (path: string, headers: Record<string, string>, body: any = {}) => fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: rec.cookie, ...headers }, body: JSON.stringify(body) });
+  ok((await post(`/api/appointments/${me}/action`, { Origin: 'https://evil.example' }, { action: 'cancel' })).status === 403, 'CSRF: cross-origin request with a valid cookie is blocked');
+  ok((await post(`/api/appointments/${me}/action`, { 'Sec-Fetch-Site': 'cross-site' }, { action: 'cancel' })).status === 403, 'CSRF: Sec-Fetch-Site cross-site is blocked');
+  const lg = await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'reception@nilecare.demo', password: 'Demo@123' }) });
+  const ck = lg.headers.get('set-cookie') ?? ''; ok(/HttpOnly/i.test(ck) && /SameSite=lax/i.test(ck), 'session cookie is HttpOnly + SameSite=Lax');
+  const pg = await fetch(BASE + '/login'); const csp = pg.headers.get('content-security-policy') ?? ''; const html = await pg.text();
+  ok(/script-src[^;]*'nonce-/.test(csp) && /frame-ancestors 'none'/.test(csp) && /object-src 'none'/.test(csp), 'CSP with per-request nonce, frame-ancestors none');
+  ok(!/unsafe-inline/.test((csp.match(/script-src[^;]*/) ?? [''])[0]), 'CSP: no unsafe-inline for scripts');
+  ok(/strict-transport-security/i.test([...pg.headers.keys()].join(',')) && pg.headers.get('x-frame-options') === 'DENY' && /microphone=\(self\)/.test(pg.headers.get('permissions-policy') ?? ''), 'HSTS, X-Frame-Options DENY, Permissions-Policy set');
+  const nonce = (csp.match(/'nonce-([^']+)'/) ?? [])[1]; ok(!!nonce && html.includes(`nonce="${nonce}"`), 'inline theme script carries the nonce');
+  let last = 0; for (let i = 0; i < 9; i++) last = (await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'lockout@e2e.test', password: 'wrong-password-' + i }) })).status;
+  ok(last === 429, 'account lock-out after repeated failures (works for unknown accounts too → no enumeration)');
+  const tms = async (email: string) => { const t0 = Date.now(); await fetch(BASE + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'wrong-password-x' }) }); return Date.now() - t0; };
+  const tKnown = Math.min(await tms('sara@nilecare.demo'), await tms('sara@nilecare.demo')), tUnknown = Math.min(await tms('nobody1@e2e.test'), await tms('nobody2@e2e.test'));
+  ok(Math.abs(tKnown - tUnknown) < Math.max(40, tKnown * 0.5), `login timing is the same for known and unknown accounts (${tKnown}ms vs ${tUnknown}ms)`);
+  // password change revokes other sessions
+  const sslug = 'sec-' + Date.now().toString(36);
+  const sc = await adm.req('/api/admin/clinics', { name: 'Sec Clinic', slug: sslug, plan: 'starter', ownerName: 'Sec Owner', ownerEmail: sslug + '@e2e.test', ownerPassword: 'Passw0rd!x', language: 'en' });
+  ok((await adm.req('/api/admin/clinics', { name: 'Weak', slug: sslug + 'w', plan: 'trial', ownerName: 'Weak Owner', ownerEmail: sslug + 'w@e2e.test', ownerPassword: 'short1', language: 'en' })).status === 422, 'weak passwords are rejected when creating accounts');
+  const A = await new Client().login(sslug + '@e2e.test', 'Passw0rd!x'), B = await new Client().login(sslug + '@e2e.test', 'Passw0rd!x');
+  ok((await A.req('/api/auth/password', { current: 'Passw0rd!x', next: 'short' })).status === 422, 'password change rejects weak passwords');
+  ok((await A.req('/api/auth/password', { current: 'wrong-current-1', next: 'Another-Pass-2026' })).status === 403, 'password change requires the current password');
+  ok((await A.req('/api/auth/password', { current: 'Passw0rd!x', next: 'Another-Pass-2026' })).status === 200, 'user changes own password');
+  ok((await B.req('/api/clinic')).status === 401, 'other sessions of that user are revoked immediately');
+  ok((await A.req('/api/clinic')).status === 200, 'the session that changed the password stays signed in');
+  ok((await new Client().req('/api/auth/login', { email: sslug + '@e2e.test', password: 'Passw0rd!x' })).status === 401, 'old password no longer works');
+  ok((await new Client().req('/api/auth/password', { current: 'a', next: 'b' })).status === 401, 'password endpoint requires a session');
+  // SSRF through web-push subscriptions
+  const sub = (endpoint: string) => fetch(`${BASE}/api/track/${token}/push`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint, keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } }) });
+  ok((await sub('http://169.254.169.254/latest/meta-data/')).status === 400, 'SSRF: cloud-metadata endpoint rejected');
+  ok((await sub('https://127.0.0.1/x')).status === 400 && (await sub('https://evil.example/push')).status === 400 && (await sub('https://fcm.googleapis.com.evil.example/x')).status === 400, 'SSRF: non-push hosts (loopback, attacker domains, look-alikes) rejected');
+  ok((await sub('https://fcm.googleapis.com/fcm/send/abc123')).status === 200, 'genuine push-service endpoint accepted');
+  // doctors cannot reach other doctors' patients' links
+  ok((await doc.req(`/api/appointments/${oq.id}/share`)).status === 403, "doctor cannot fetch another doctor's patient link");
+  ok((await doc.req(`/api/queue?doctorId=${sara.id}&date=${today}`)).j.items.every((i: any) => !i.token), 'doctor queue responses contain no patient private links');
+  ok((await new Client().req('/api/events')).status === 401 && (await new Client().req('/api/patients')).status === 401, 'private endpoints reject anonymous requests');
+  // clinic deletion needs the slug
+  ok((await adm.req(`/api/admin/clinics/${sc.j.id}`, { confirm: 'wrong' }, 'DELETE')).status === 422, 'deleting a clinic requires typing its slug');
+  ok((await adm.req(`/api/admin/clinics/${sc.j.id}`, { confirm: sslug }, 'DELETE')).status === 200 && (await A.req('/api/clinic')).status === 401, 'clinic deleted with all its data; its users lose access');
+  ok((await q(`select count(*)::int n from pg_tables where schemaname='public' and not rowsecurity`))[0].n === 0, 'database: row level security is enabled on every table (Supabase Data API locked)');
+
   await rec.req('/api/clinic', { timezone: 'Africa/Cairo' }, 'PATCH');
   console.log(`\n${fail ? '✗' : '✓'} ${pass} passed, ${fail} failed`);
   await pool.end(); process.exit(fail ? 1 : 0);
