@@ -118,3 +118,4 @@ Replaced the gradient/glow look with a flat, professional system: ink-navy sideb
 - Time slots shown in 12-hour format (3:00 PM / 3:00 م).
 - **Editable patient message**: reception (Settings → Message) and nurses (`/nurse/settings`) can edit the WhatsApp/Telegram text per language with variables `{patient} {clinic} {doctor} {date} {time} {ticket} {link}` (`{link}` required), live preview, reset to default. API `/api/clinic/message`.
 - Share dialogs now open in the UI language and the language selector follows the message actually shown (159 e2e checks).
+- **Prescription print layout** fixed to a true A5 sheet (148×210 mm): proper margins, bordered patient strip, signature pinned to the bottom of the page, long prescriptions flow onto extra A5 pages without overlapping the signature (verified by rendering to PDF).

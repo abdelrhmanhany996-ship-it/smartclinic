@@ -96,11 +96,26 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
 .ticket-notch::before, .ticket-notch::after { content: ""; position: absolute; top: -9px; width: 18px; height: 18px; border-radius: 99px; background: var(--canvas-bg); border: 1px solid var(--border); }
 .ticket-notch::before { left: -10px; clip-path: inset(0 0 0 50%); } .ticket-notch::after { right: -10px; clip-path: inset(0 50% 0 0); }
 
-/* Prescription printing: only #rx-print is visible on paper */
+/* Prescription printing: only #rx-print is visible on paper. A5 sheet (148×210 mm); long prescriptions flow onto extra A5 pages. */
 #rx-print { display: none; }
+@page { size: 148mm 210mm; margin: 0; }
 @media print {
+  html, body { width: 148mm; margin: 0 !important; padding: 0 !important; background: #fff !important; }
   body * { visibility: hidden !important; }
   #rx-print, #rx-print * { visibility: visible !important; }
-  #rx-print { display: block !important; position: absolute; inset: 0; background: #fff; color: #000; padding: 18mm 16mm; font-size: 13px; }
-  @page { size: A5; margin: 0; }
+  #rx-print { display: flex !important; flex-direction: column; position: absolute; top: 0; inset-inline: 0; width: 148mm; min-height: 210mm; box-sizing: border-box; padding: 12mm 12mm 10mm; background: #fff; color: #000; font-size: 12.5px; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #rx-print .rx-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 8mm; padding-bottom: 3mm; margin-bottom: 4mm; border-bottom: 0.9mm solid var(--rx); }
+  #rx-print .rx-clinic { font-size: 18px; font-weight: 800; color: var(--rx); line-height: 1.2; }
+  #rx-print .rx-doc { font-size: 12px; text-align: end; }
+  #rx-print .rx-small { font-size: 10.5px; color: #333; }
+  #rx-print .rx-patient { display: flex; justify-content: space-between; gap: 6mm; padding: 2mm 3mm; border: 0.3mm solid #999; border-radius: 2mm; font-size: 12px; }
+  #rx-print .rx-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #rx-print .rx-dx { margin: 3mm 0 0; font-size: 12.5px; }
+  #rx-print .rx-mark { font-size: 24px; font-weight: 800; color: var(--rx); margin: 3mm 0 1mm; line-height: 1; }
+  #rx-print .rx-list { margin: 0; padding-inline-start: 5.5mm; flex: 0 0 auto; }
+  #rx-print .rx-list li { margin-bottom: 2.5mm; break-inside: avoid; }
+  #rx-print .rx-list b { font-size: 13.5px; }
+  #rx-print .rx-note { margin: 3mm 0 0; white-space: pre-wrap; font-size: 12px; break-inside: avoid; }
+  #rx-print .rx-foot { margin-top: auto; padding-top: 8mm; display: flex; justify-content: flex-end; break-inside: avoid; }
+  #rx-print .rx-sign { width: 45mm; border-top: 0.3mm solid #000; padding-top: 1mm; text-align: center; font-size: 11px; }
 }
