@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { CalendarClock, ChevronDown, FileText, Printer, ShieldAlert } from 'lucide-react';
+import { CalendarClock, ChevronDown, FileText, FlaskConical, ScanLine, Printer, ShieldAlert } from 'lucide-react';
 import { cx } from './ui';
 import { usePrefs } from './providers';
 import { fmtTime } from '@/lib/i18n';
@@ -14,7 +14,7 @@ export function RecordTab({ data, brand, onNavigate }: { data: any; brand: strin
   const dn = (x: any) => (locale === 'ar' && x.doctorNameAr ? x.doctorNameAr : x.doctorName);
   const print = (rx: any) => {
     setPrinting({ clinicName: locale === 'ar' && clinic.nameAr ? clinic.nameAr : clinic.name, clinicAddress: clinic.address, clinicPhone: clinic.phone, brandColor: brand, doctorName: dn(rx), specialty: locale === 'ar' && rx.specialtyAr ? rx.specialtyAr : rx.specialty,
-      patientName: r.profile.fullName, age: ageOf(r.profile.birthDate), date: String(rx.createdAt).slice(0, 10), diagnosis: rx.diagnosis, items: rx.items, advice: rx.advice, followUpDate: rx.followUpDate });
+      patientName: r.profile.fullName, age: ageOf(r.profile.birthDate), date: String(rx.createdAt).slice(0, 10), diagnosis: rx.diagnosis, items: rx.items, orders: rx.orders, advice: rx.advice, followUpDate: rx.followUpDate });
     setTimeout(() => window.print(), 250);
   };
   const fmtD = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -59,6 +59,9 @@ export function RecordTab({ data, brand, onNavigate }: { data: any; brand: strin
                 <ul className="space-y-2">{rx.items.map((i: any, k: number) => (
                   <li key={k} dir="auto" className="rounded-xl bg-surface p-3 text-sm"><p className="font-bold">{i.name} {i.dose && <span className="font-normal text-muted">— {i.dose}</span>}</p>
                     {(i.frequency || i.duration) && <p className="text-muted">{[i.frequency, i.duration].filter(Boolean).join(' · ')}</p>}{i.notes && <p className="mt-0.5">{i.notes}</p>}</li>))}</ul>
+                {(['lab', 'imaging'] as const).map((k) => { const o = (rx.orders ?? []).filter((x: any) => x.kind === k); return o.length ? (
+                  <div key={k} className="rounded-xl border border-line p-3 text-sm"><p className="mb-1.5 flex items-center gap-2 font-bold">{k === 'lab' ? <FlaskConical className="size-4" style={{ color: brand }} /> : <ScanLine className="size-4" style={{ color: brand }} />}{t(k === 'lab' ? 'rx.labTests' : 'rx.imaging')}</p>
+                    <ul className="space-y-1">{o.map((x: any, n: number) => <li key={n} dir="auto" className="rounded-lg bg-surface px-3 py-1.5">{x.name}</li>)}</ul></div>) : null; })}
                 {rx.advice && <p dir="auto" className="whitespace-pre-wrap rounded-xl bg-primary-soft p-3 text-sm">{rx.advice}</p>}
                 {rx.followUpDate && <p className="text-sm"><b>{t('rx.followUp')}:</b> {fmtD(rx.followUpDate)}</p>}
                 <button onClick={() => print(rx)} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line px-4 text-sm font-semibold hover:bg-surface"><Printer className="size-4" />{t('rx.print')}</button>

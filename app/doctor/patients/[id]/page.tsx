@@ -5,7 +5,8 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, CheckCircle2, FileText, MessageCircle, Plus, Printer, Send, Trash2, Pencil } from 'lucide-react';
 import { PageHeader } from '@/components/shell';
 import { Button, Card, CardHeader, Field, Input, Modal, Select, Skeleton, StatusChip, Textarea, Time, cx } from '@/components/ui';
-import { RxPad, emptyMed, Med } from '@/components/rx-pad';
+import { FlaskConical, ScanLine } from 'lucide-react';
+import { RxPad, emptyMed, Med, Order } from '@/components/rx-pad';
 import { AddPatientModal } from '@/components/patient-form';
 import { RxPrint, ageOf, rxLabels, RxPrintData } from '@/components/rx-print';
 import { usePrefs } from '@/components/providers';
@@ -23,7 +24,7 @@ function PatientRecord() {
   const cur = appt.data?.items.find((i: any) => i.id === apptId);
   const { run, busy } = useActions(() => { appt.reload(); reload(); });
 
-  const [dx, setDx] = useState(''); const [items, setItems] = useState<Med[]>([emptyMed()]); const [advice, setAdvice] = useState(''); const [follow, setFollow] = useState('');
+  const [dx, setDx] = useState(''); const [items, setItems] = useState<Med[]>([emptyMed()]); const [orders, setOrders] = useState<Order[]>([]); const [advice, setAdvice] = useState(''); const [follow, setFollow] = useState('');
   const [dictLang, setDictLang] = useState(locale === 'ar' ? 'ar-EG' : 'en-US'); const [saving, setSaving] = useState<null | 'print' | 'send'>(null);
   const [printing, setPrinting] = useState<RxPrintData | null>(null); const [edit, setEdit] = useState(false);
   const setItem = (i: number, k: string, v: string) => setItems((x) => x.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
@@ -32,18 +33,18 @@ function PatientRecord() {
   const p = data?.patient;
 
   const printData = (rx: any): RxPrintData => ({ clinicName: clinic.data?.clinic.name ?? '', clinicAddress: clinic.data?.clinic.address, clinicPhone: clinic.data?.clinic.phone, brandColor: clinic.data?.clinic.brand_color,
-    doctorName: rx.doctorName, specialty: rx.specialty, patientName: p.fullName, age: ageOf(p.birthDate), date: String(rx.createdAt ?? new Date().toISOString()).slice(0, 10), diagnosis: rx.diagnosis, items: rx.items, advice: rx.advice, followUpDate: rx.followUpDate });
+    doctorName: rx.doctorName, specialty: rx.specialty, patientName: p.fullName, age: ageOf(p.birthDate), date: String(rx.createdAt ?? new Date().toISOString()).slice(0, 10), diagnosis: rx.diagnosis, items: rx.items, orders: rx.orders, advice: rx.advice, followUpDate: rx.followUpDate });
   const print = (rx: any) => { setPrinting(printData(rx)); setTimeout(() => { window.print(); }, 250); };
 
   const save = async (alsoPrint: boolean) => {
     const clean = items.filter((i) => i.name.trim());
-    if (!clean.length && !dx.trim() && !advice.trim()) return toast(t('rx.emptyErr'), 'err');
+    if (!clean.length && !orders.length && !dx.trim() && !advice.trim()) return toast(t('rx.emptyErr'), 'err');
     setSaving(alsoPrint ? 'print' : 'send');
     try {
-      await api(`/api/patients/${id}/prescriptions`, { body: { appointmentId: cur?.id ?? null, diagnosis: dx || null, items: clean, advice: advice || null, followUpDate: follow || null, send: true } });
+      await api(`/api/patients/${id}/prescriptions`, { body: { appointmentId: cur?.id ?? null, diagnosis: dx || null, items: clean, orders, advice: advice || null, followUpDate: follow || null, send: true } });
       toast(t('rx.sent'));
-      const snapshot = { doctorName: clinic.data ? me?.name : '', specialty: '', createdAt: new Date().toISOString(), diagnosis: dx, items: clean, advice, followUpDate: follow };
-      setDx(''); setItems([emptyMed()]); setAdvice(''); setFollow(''); await reload();
+      const snapshot = { doctorName: clinic.data ? me?.name : '', specialty: '', createdAt: new Date().toISOString(), diagnosis: dx, items: clean, orders, advice, followUpDate: follow };
+      setDx(''); setItems([emptyMed()]); setOrders([]); setAdvice(''); setFollow(''); await reload();
       if (alsoPrint) { const fresh = await api<any>(`/api/patients/${id}`); print(fresh.prescriptions[0] ?? snapshot); }
     } catch (e: any) { toast(e.message, 'err'); } finally { setSaving(null); }
   };
@@ -74,7 +75,7 @@ function PatientRecord() {
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          <RxPad patientName={p.fullName} age={age} doctorName={me?.name} dx={dx} setDx={setDx} items={items} setItems={setItems} advice={advice} setAdvice={setAdvice} follow={follow} setFollow={setFollow}
+          <RxPad patientName={p.fullName} age={age} doctorName={me?.name} dx={dx} setDx={setDx} items={items} setItems={setItems} orders={orders} setOrders={setOrders} advice={advice} setAdvice={setAdvice} follow={follow} setFollow={setFollow}
             dictLang={dictLang} setDictLang={setDictLang} onSave={save} saving={saving} linked={!!cur} />
 
           <Card>
@@ -89,6 +90,7 @@ function PatientRecord() {
                     <Button size="sm" variant="secondary" icon={<Printer className="size-4" />} onClick={() => print(rx)}>{t('rx.print')}</Button></div>
                   {rx.diagnosis && <p dir="auto" className="text-sm"><b>{t('rx.diagnosis')}:</b> {rx.diagnosis}</p>}
                   <ul className="space-y-1 text-sm">{rx.items.map((i: any, k: number) => <li key={k} dir="auto" className="rounded-lg bg-surface px-3 py-1.5"><b>{i.name}</b> {i.dose} <span className="text-muted">{[i.frequency, i.duration, i.notes].filter(Boolean).join(' · ')}</span></li>)}</ul>
+                  {rx.orders?.length > 0 && <div className="flex flex-wrap gap-1.5">{rx.orders.map((o: any, k: number) => <span key={k} dir="auto" className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs font-semibold">{o.kind === 'lab' ? <FlaskConical className="size-3.5 text-primary" /> : <ScanLine className="size-3.5 text-primary" />}{o.name}</span>)}</div>}
                   {rx.advice && <p dir="auto" className="whitespace-pre-wrap text-sm text-muted">{rx.advice}</p>}
                   {rx.followUpDate && <p className="text-sm"><b>{t('rx.followUp')}:</b> {rx.followUpDate}</p>}
                 </div>))}

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { CalendarClock, Lightbulb, Mic, Plus, Printer, Send, Square, Trash2 } from 'lucide-react';
+import { CalendarClock, FlaskConical, Lightbulb, ScanLine, X, Mic, Plus, Printer, Send, Square, Trash2 } from 'lucide-react';
 import { Button, Field, Input, Select, Textarea, cx } from './ui';
 import { Dictate, useSpeech } from './dictate';
 import { usePrefs } from './providers';
@@ -8,12 +8,41 @@ import { api } from '@/lib/client';
 import { VOICE_TIPS, joinText, parseMedicine, vlang } from '@/lib/voice';
 
 export interface Med { name: string; dose: string; frequency: string; duration: string; notes: string }
+export interface Order { kind: 'lab' | 'imaging'; name: string }
 export const emptyMed = (): Med => ({ name: '', dose: '', frequency: '', duration: '', notes: '' });
 
 const CHIPS = {
   en: { dose: ['1 tablet', '2 tablets', '1 capsule', '5 ml', '10 ml', '1 puff'], freq: ['Once daily', 'Twice daily', '3 times daily', 'Every 8 hours', 'Every 12 hours', 'At bedtime', 'As needed'], dur: ['3 days', '5 days', '7 days', '10 days', '14 days', '1 month'], notes: ['After meals', 'Before meals', 'With food', 'On an empty stomach'] },
   ar: { dose: ['قرص', 'قرصين', 'كبسولة', '5 مل', '10 مل', 'بخة'], freq: ['مرة يوميًا', 'مرتين يوميًا', '3 مرات يوميًا', 'كل 8 ساعات', 'كل 12 ساعة', 'قبل النوم', 'عند اللزوم'], dur: ['3 أيام', '5 أيام', '7 أيام', '10 أيام', '14 يوم', 'شهر'], notes: ['بعد الأكل', 'قبل الأكل', 'مع الأكل', 'على الريق'] },
 };
+
+const TESTS = {
+  en: { lab: ['CBC', 'Blood glucose (fasting)', 'HbA1c', 'Lipid profile', 'Liver function (ALT/AST)', 'Kidney function (urea/creatinine)', 'Thyroid (TSH)', 'CRP', 'ESR', 'Urine analysis', 'Stool analysis', 'Vitamin D', 'Ferritin / Iron', 'COVID-19 PCR'], imaging: ['Chest X-ray', 'Abdominal ultrasound', 'Pelvic ultrasound', 'ECG', 'Echocardiogram', 'CT scan', 'MRI', 'X-ray (limb)', 'Doppler ultrasound'] },
+  ar: { lab: ['صورة دم كاملة CBC', 'سكر صائم', 'سكر تراكمي HbA1c', 'دهون الدم', 'وظائف كبد', 'وظائف كلى', 'غدة درقية TSH', 'CRP', 'ESR', 'تحليل بول', 'تحليل براز', 'فيتامين د', 'فيريتين / حديد', 'مسحة كورونا PCR'], imaging: ['أشعة صدر', 'سونار بطن', 'سونار حوض', 'رسم قلب ECG', 'إيكو على القلب', 'أشعة مقطعية CT', 'رنين مغناطيسي MRI', 'أشعة عادية (طرف)', 'دوبلر'] },
+};
+
+/** Lab tests / imaging requested with the prescription: tap a common test, type one, or dictate it. */
+function OrdersEditor({ orders, setOrders, lang, dictLang }: { orders: Order[]; setOrders: (f: (x: Order[]) => Order[]) => void; lang: 'en' | 'ar'; dictLang: string }) {
+  const { t } = usePrefs();
+  const kinds = [['lab', t('rx.labTests'), FlaskConical], ['imaging', t('rx.imaging'), ScanLine]] as const;
+  const [draft, setDraft] = useState<Record<string, string>>({ lab: '', imaging: '' });
+  const has = (kind: string, name: string) => orders.some((o) => o.kind === kind && o.name.toLowerCase() === name.toLowerCase());
+  const toggle = (kind: Order['kind'], name: string) => setOrders((x) => (has(kind, name) ? x.filter((o) => !(o.kind === kind && o.name.toLowerCase() === name.toLowerCase())) : [...x, { kind, name }]));
+  const add = (kind: Order['kind'], raw: string) => { const names = raw.split(/[,،\n]+/).map((n) => n.trim()).filter(Boolean); if (!names.length) return; setOrders((x) => [...x, ...names.filter((n) => !x.some((o) => o.kind === kind && o.name.toLowerCase() === n.toLowerCase())).map((name) => ({ kind, name: name.slice(0, 120) }))]); setDraft((d) => ({ ...d, [kind]: '' })); };
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      {kinds.map(([kind, label, Icon]) => { const mine = orders.filter((o) => o.kind === kind); return (
+        <div key={kind} className="space-y-3 rounded-2xl border border-line bg-surface/60 p-4">
+          <h3 className="flex items-center gap-2 text-sm font-extrabold"><Icon className="size-4 text-primary" />{label}{mine.length > 0 && <span className="grid size-5 place-items-center rounded-full bg-primary text-[11px] font-bold text-primary-fg">{mine.length}</span>}</h3>
+          {mine.length > 0 && <ul className="flex flex-wrap gap-1.5">{mine.map((o) => <li key={o.name} dir="auto" className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-fg">{o.name}<button type="button" onClick={() => toggle(kind, o.name)} aria-label={t('rx.remove')} className="grid size-4 place-items-center rounded-full hover:bg-white/25"><X className="size-3" /></button></li>)}</ul>}
+          <div className="flex flex-wrap gap-1.5">{TESTS[lang][kind].filter((n) => !has(kind, n)).map((n) => <button key={n} type="button" onClick={() => toggle(kind, n)} className="rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-muted transition hover:border-primary/50 hover:text-ink">+ {n}</button>)}</div>
+          <div className="flex items-center gap-2"><Input dir="auto" value={draft[kind]} placeholder={t('rx.orderHint')} aria-label={label} onChange={(e) => setDraft((d) => ({ ...d, [kind]: e.target.value }))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(kind, draft[kind]); } }} />
+            <Button type="button" variant="soft" size="sm" icon={<Plus className="size-4" />} onClick={() => add(kind, draft[kind])}>{t('common.add')}</Button></div>
+          <Dictate compact lang={dictLang} onText={(x) => add(kind, x)} />
+        </div>); })}
+    </div>
+  );
+}
 
 function Chips({ options, value, onPick }: { options: string[]; value: string; onPick: (v: string) => void }) {
   return <div className="flex flex-wrap gap-1.5">{options.map((o) => <button key={o} type="button" aria-pressed={value === o} onClick={() => onPick(value === o ? '' : o)}
@@ -60,8 +89,8 @@ function MedCard({ m, i, set, merge, remove, lang, dictLang }: { m: Med; i: numb
   );
 }
 
-export function RxPad({ patientName, age, doctorName, dx, setDx, items, setItems, advice, setAdvice, follow, setFollow, dictLang, setDictLang, onSave, saving, linked }: {
-  patientName: string; age: number | null; doctorName?: string; dx: string; setDx: (v: string) => void; items: Med[]; setItems: (f: (x: Med[]) => Med[]) => void; advice: string; setAdvice: (v: string) => void;
+export function RxPad({ patientName, age, doctorName, dx, setDx, items, setItems, orders, setOrders, advice, setAdvice, follow, setFollow, dictLang, setDictLang, onSave, saving, linked }: {
+  patientName: string; age: number | null; doctorName?: string; dx: string; setDx: (v: string) => void; items: Med[]; setItems: (f: (x: Med[]) => Med[]) => void; orders: Order[]; setOrders: (f: (x: Order[]) => Order[]) => void; advice: string; setAdvice: (v: string) => void;
   follow: string; setFollow: (v: string) => void; dictLang: string; setDictLang: (v: string) => void; onSave: (print: boolean) => void; saving: null | 'print' | 'send'; linked: boolean;
 }) {
   const { t, locale } = usePrefs(); const ui: 'en' | 'ar' = locale === 'ar' ? 'ar' : 'en';
@@ -103,6 +132,8 @@ export function RxPad({ patientName, age, doctorName, dx, setDx, items, setItems
           </div>
           <Button type="button" variant="soft" size="sm" className="mt-3" icon={<Plus className="size-4" />} onClick={() => setItems((x) => [...x, emptyMed()])}>{t('rx.addMed')}</Button>
         </div>
+
+        <div><h3 className="mb-3 text-sm font-extrabold">{t('rx.orders')}</h3><OrdersEditor orders={orders} setOrders={setOrders} lang={ui} dictLang={dictLang} /></div>
 
         <Field label={t('rx.advice')}>{(id) => <div className="space-y-2"><Textarea id={id} dir="auto" rows={4} value={advice} onChange={(e) => setAdvice(e.target.value)} /><Dictate lang={dictLang} onText={(x) => setAdvice(joinText(advice, x))} /></div>}</Field>
 

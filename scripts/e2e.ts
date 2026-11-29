@@ -193,12 +193,14 @@ async function main() {
   ok((await rec.req(`/api/patients/${pid}`)).j.patient.allergies === undefined, 'reception cannot see medical fields');
   ok((await doc.req(`/api/patients?q=Records`)).j.some((p: any) => p.id === pid), 'doctor can search patients');
   ok((await rec.req(`/api/patients/${pid}/prescriptions`, { items: [], send: true, diagnosis: 'x' })).status === 403, 'reception cannot write prescriptions');
-  const rxBody = { diagnosis: 'Common cold', items: [{ name: 'Panadol', dose: '500mg', frequency: 'Every 8h', duration: '3 days' }], advice: 'Rest and fluids', followUpDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), send: true };
+  const rxBody = { diagnosis: 'Common cold', items: [{ name: 'Panadol', dose: '500mg', frequency: 'Every 8h', duration: '3 days' }], orders: [{ kind: 'lab', name: 'CBC' }, { kind: 'imaging', name: 'Chest X-ray' }], advice: 'Rest and fluids', followUpDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), send: true };
   ok((await doc.req(`/api/patients/${pid}/prescriptions`, { items: [], send: true })).status === 422, 'empty prescription rejected');
+  ok((await doc.req(`/api/patients/${pid}/prescriptions`, { ...rxBody, orders: [{ kind: 'dental', name: 'x' }] })).status === 422, 'invalid test/imaging kind rejected');
   const rx = await doc.req(`/api/patients/${pid}/prescriptions`, rxBody); ok(rx.status === 200, 'doctor saves & sends prescription');
   const pb = (await rec.req('/api/appointments', { fullName: 'Records Patient', phone: '01099887766', date: day, time: s2[s2.length - 5].time, doctorId: sara.id, visitType: 'consultation', channel: 'whatsapp' })).j;
   const pt = await track(pb.token);
   ok(pt.record.prescriptions.length === 1 && pt.record.prescriptions[0].items[0].name === 'Panadol', 'patient app shows the full prescription');
+  ok(pt.record.prescriptions[0].orders.length === 2 && pt.record.prescriptions[0].orders.some((o: any) => o.kind === 'imaging' && o.name === 'Chest X-ray'), 'prescription carries lab tests and imaging to the patient app');
   ok(pt.record.followUps.length === 1 && pt.record.upcoming.length >= 1, 'patient app shows follow-up and upcoming appointments');
   ok(pt.record.profile.allergies === 'Aspirin', 'patient sees own medical profile');
   ok((await doc.req(`/api/prescriptions/${rx.j.id}/send`, {})).status === 200, 'doctor re-sends prescription to the patient app');

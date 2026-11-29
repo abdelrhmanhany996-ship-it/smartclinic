@@ -7,9 +7,10 @@ import type { Session } from './auth';
 import type { Lang } from './messages';
 
 export interface RxItem { name: string; dose?: string; frequency?: string; duration?: string; notes?: string }
-export interface RxInput { appointmentId?: string | null; diagnosis?: string | null; items: RxItem[]; advice?: string | null; followUpDate?: string | null; send: boolean }
+export interface RxOrder { kind: 'lab' | 'imaging'; name: string; notes?: string }
+export interface RxInput { appointmentId?: string | null; diagnosis?: string | null; items: RxItem[]; orders?: RxOrder[]; advice?: string | null; followUpDate?: string | null; send: boolean }
 
-const RX_COLS = `p.id, p.patient_id "patientId", p.appointment_id "appointmentId", p.diagnosis, p.items, p.advice, to_char(p.follow_up_date,'YYYY-MM-DD') "followUpDate",
+const RX_COLS = `p.id, p.patient_id "patientId", p.appointment_id "appointmentId", p.diagnosis, p.items, p.orders, p.advice, to_char(p.follow_up_date,'YYYY-MM-DD') "followUpDate",
   p.sent_at "sentAt", p.created_at "createdAt", d.name "doctorName", d.name_ar "doctorNameAr", d.specialty, d.specialty_ar "specialtyAr"`;
 
 export async function listPrescriptions(clinicId: string, patientId: string, onlySent = false) {
@@ -27,12 +28,13 @@ export async function createPrescription(s: Session, patientId: string, input: R
     if (!a) throw new HttpError(404, 'Appointment not found');
   }
   const items = input.items.filter((i) => i.name?.trim());
-  if (!items.length && !input.diagnosis?.trim() && !input.advice?.trim()) throw new HttpError(422, 'Prescription is empty');
+  const orders = (input.orders ?? []).filter((o) => o.name?.trim()).map((o) => ({ kind: o.kind, name: o.name.trim(), ...(o.notes?.trim() ? { notes: o.notes.trim() } : {}) }));
+  if (!items.length && !orders.length && !input.diagnosis?.trim() && !input.advice?.trim()) throw new HttpError(422, 'Prescription is empty');
   const r = await q1<any>(
-    `insert into prescriptions(clinic_id,patient_id,doctor_id,appointment_id,diagnosis,items,advice,follow_up_date,sent_at)
-     values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
-    [clinicId, patientId, s.doctorId, input.appointmentId ?? null, input.diagnosis || null, JSON.stringify(items), input.advice || null, input.followUpDate || null, input.send ? new Date() : null]);
-  await audit(s, 'prescription.create', 'prescription', r.id, { patientId, sent: input.send, items: items.length });
+    `insert into prescriptions(clinic_id,patient_id,doctor_id,appointment_id,diagnosis,items,orders,advice,follow_up_date,sent_at)
+     values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
+    [clinicId, patientId, s.doctorId, input.appointmentId ?? null, input.diagnosis || null, JSON.stringify(items), JSON.stringify(orders), input.advice || null, input.followUpDate || null, input.send ? new Date() : null]);
+  await audit(s, 'prescription.create', 'prescription', r.id, { patientId, sent: input.send, items: items.length, orders: orders.length });
   if (input.send) await notifyPrescription(clinicId, patientId, s.doctorId, input.appointmentId ?? null, r.id);
   return { id: r.id };
 }
