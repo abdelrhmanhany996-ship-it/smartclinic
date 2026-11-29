@@ -49,7 +49,7 @@ export function Shell({ role, children }: { role: 'receptionist' | 'doctor' | 'n
   useEffect(() => setOpen(false), [path]);
   const items = NAV[role];
   const active = (h: string) => (h === '/doctor' || h === '/admin' || h === '/nurse' ? path === h : path.startsWith(h));
-  const out = async () => { await api('/api/auth/logout', { method: 'POST', body: {} }); router.push('/login'); };
+  const out = async () => { try { await api('/api/auth/logout', { method: 'POST', body: {} }); } finally { window.location.href = '/login'; } }; // full reload: drops all client state
 
   const nav = (
     <>

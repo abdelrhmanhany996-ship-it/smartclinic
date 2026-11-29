@@ -14,7 +14,10 @@ export async function setSessionCookie(s: Session) {
     httpOnly: true, sameSite: 'lax', secure: COOKIE_SECURE, path: '/', maxAge: 60 * 60 * 12,
   });
 }
-export async function clearSession() { (await cookies()).delete(COOKIE); }
+/** Expire the session cookie. `__Host-` cookies are only accepted/removed when the Set-Cookie carries Secure + Path=/, so repeat the same attributes. */
+export async function clearSession() {
+  (await cookies()).set(COOKIE, '', { httpOnly: true, sameSite: 'lax', secure: COOKIE_SECURE, path: '/', maxAge: 0, expires: new Date(0) });
+}
 
 export async function login(email: string, password: string): Promise<Session | null> {
   const u = await q1<any>(
