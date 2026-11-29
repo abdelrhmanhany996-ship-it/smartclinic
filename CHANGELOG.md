@@ -116,3 +116,5 @@ Replaced the gradient/glow look with a flat, professional system: ink-navy sideb
 - API: appointments, slots, patients and share endpoints accept the nurse role; prescriptions, doctor admin, staff and clinic settings stay closed (e2e: 153 checks).
 - Add/edit patient form simplified: medical file (blood type, allergies, chronic, notes) and visit-details textarea removed; visit time is now a grid of the doctor's available slots (tap to pick, tap again for "earliest").
 - Time slots shown in 12-hour format (3:00 PM / 3:00 م).
+- **Editable patient message**: reception (Settings → Message) and nurses (`/nurse/settings`) can edit the WhatsApp/Telegram text per language with variables `{patient} {clinic} {doctor} {date} {time} {ticket} {link}` (`{link}` required), live preview, reset to default. API `/api/clinic/message`.
+- Share dialogs now open in the UI language and the language selector follows the message actually shown (159 e2e checks).

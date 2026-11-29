@@ -1,15 +1,16 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Building2, CalendarClock, ClipboardList, CreditCard, Palette, Plus, Stethoscope, Timer, Trash2, UserRoundCog } from 'lucide-react';
+import { Building2, CalendarClock, ClipboardList, CreditCard, MessageCircle, Palette, Plus, Stethoscope, Timer, Trash2, UserRoundCog } from 'lucide-react';
 import { PageHeader } from '@/components/shell';
 import { Button, Card, CardHeader, Field, Input, Modal, Select, Skeleton, cx } from '@/components/ui';
 import { usePrefs } from '@/components/providers';
 import { api, useLive } from '@/lib/client';
 import { useClinic } from '@/components/useClinic';
+import { MessageSettings } from '@/components/message-settings';
 import { DoctorScheduleForm } from '@/components/doctor-form';
 import { ago } from '@/lib/format';
 
-const TABS = [['clinic', 'st.clinic', Building2], ['schedule', 'st.schedule', CalendarClock], ['branding', 'st.branding', Palette], ['queue', 'st.queue', Timer], ['doctors', 'st.doctors', Stethoscope], ['staff', 'st.staff', UserRoundCog], ['audit', 'st.audit', ClipboardList], ['sub', 'st.subscription', CreditCard]] as const;
+const TABS = [['clinic', 'st.clinic', Building2], ['schedule', 'st.schedule', CalendarClock], ['branding', 'st.branding', Palette], ['queue', 'st.queue', Timer], ['message', 'msg.title', MessageCircle], ['doctors', 'st.doctors', Stethoscope], ['staff', 'st.staff', UserRoundCog], ['audit', 'st.audit', ClipboardList], ['sub', 'st.subscription', CreditCard]] as const;
 
 export default function Settings() {
   const { t, toast, locale } = usePrefs();
@@ -103,6 +104,7 @@ export default function Settings() {
               <Field label={t('st.capacity')}>{(id) => <Input id={id} type="number" min={1} max={5} value={f.s.slot_capacity} onChange={(e) => setS('slot_capacity', e.target.value)} />}</Field>
               <Field label={t('st.msgLang')}>{(id) => <Select id={id} value={f.s.language} onChange={(e) => setS('language', e.target.value)}><option value="en">English</option><option value="ar">العربية</option></Select>}</Field>
               <div className="sm:col-span-2">{saveBar}</div></div></Card>}
+            {tab === 'message' && <MessageSettings />}
             {tab === 'doctors' && <Card><CardHeader title={t('st.doctors')} right={<Button size="sm" onClick={() => setAdd(true)}>{t('st.addDoctor')}</Button>} />
               <div className="divide-y divide-line">{c.data?.doctors.map((d) => <div key={d.id} className="flex items-center gap-4 px-5 py-4"><span className="grid size-11 place-items-center rounded-xl bg-primary-soft font-bold text-primary">{d.code}</span>
                 <div className="flex-1"><p className="font-semibold">{c.docName(d)} {!d.active && <span className="chip chip-skipped ms-2">{t('common.disabled')}</span>}</p><p className="text-xs text-muted">{c.docSpec(d)} · {d.avg_duration_min} {t('common.min')} · {d.work_start.slice(0, 5)}–{d.work_end.slice(0, 5)}</p></div>

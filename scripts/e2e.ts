@@ -252,6 +252,12 @@ async function main() {
   const npat = await nurse.req(`/api/patients/${pid}`); ok(npat.status === 200 && npat.j.prescriptions === undefined && npat.j.patient.allergies === 'Aspirin', 'nurse sees allergies/chronic but no prescriptions');
   ok((await nurse.req(`/api/patients/${nap.patientId ?? pid}/vitals`)).status === 200, 'nurse can read vitals history');
   const foreign = (await (await new Client().login('reception@alnoor.demo', 'Demo@123')).req('/api/clinic')).j.doctors[0].id; ok((await nurse.req(`/api/queue?doctorId=${foreign}&date=${today}`)).status === 404, "nurse cannot read another clinic's queue");
+  ok((await nurse.req('/api/clinic/message', { ar: 'بدون رابط' }, 'PATCH')).status === 422, 'message template must contain {link}');
+  ok((await doc.req('/api/clinic/message')).status === 403, 'doctor cannot edit the patient message');
+  ok((await nurse.req('/api/clinic/message', { en: 'Hi {patient}, ticket {ticket} at {time}: {link} {unknown}' }, 'PATCH')).status === 200, 'nurse saves a custom message');
+  const cm = (await nurse.req(`/api/appointments/${nb.j.id}/share?lang=en`)).j; ok(cm.lang === 'en' && /^Hi Nurse Booked, ticket A-\d+ at \d+:\d\d [AP]M: https?:\/\/\S+ \{unknown\}$/.test(cm.message), 'share message uses the custom template');
+  const ca = (await nurse.req(`/api/appointments/${nb.j.id}/share?lang=ar`)).j; ok(ca.lang === 'ar' && ca.message.startsWith('مرحباً'), 'Arabic message still uses the default when no Arabic template is set');
+  ok((await nurse.req('/api/clinic/message', { en: null }, 'PATCH')).status === 200 && (await nurse.req(`/api/appointments/${nb.j.id}/share?lang=en`)).j.message.startsWith('Hello'), 'resetting restores the default message');
   ok((await rec.req(`/api/staff/${nn.j.id}`, { active: false }, 'PATCH')).status === 200 && (await nurse.req(`/api/queue?doctorId=${sara.id}&date=${day}`)).status === 401, 'disabling a nurse revokes the session immediately');
   ok((await doc.req(`/api/appointments/${nap.id}/vitals`, { pulse: 80 })).status === 200, 'doctor can also record vitals for own patient');
 

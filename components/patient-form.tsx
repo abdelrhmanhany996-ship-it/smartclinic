@@ -54,13 +54,14 @@ export function AddPatientModal({ open, onClose, onCreated, doctors, myDoctorId,
       }
       onCreated(patientId);
       if (!share) { toast(t('common.saved')); win?.close(); onClose(); return; }
+      if (share.lang !== lang) share = await api<any>(`/api/appointments/${share.id}/share?lang=${lang}`); // message in the language picked in the UI
       setDone(share);
       const url = f.channel === 'whatsapp' ? share.whatsappUrl : f.channel === 'telegram' ? share.telegramUrl : null;
       if (url && win) { win.location.href = url; toast(t('new.savedOpen')); }
       else { win?.close(); if (f.channel === 'link') { try { await navigator.clipboard.writeText(share.link); toast(t('common.copied')); } catch {} } }
     } catch (e: any) { win?.close(); setErr(e.message); } finally { setBusy(false); }
   };
-  const changeLang = async (l: string) => { setLang(l); setDone(await api(`/api/appointments/${done.id}/share?lang=${l}`)); };
+  const changeLang = async (l: string) => { setLang(l); try { setDone(await api(`/api/appointments/${done.id}/share?lang=${l}`)); } catch (e: any) { toast(e.message, 'err'); } };
   const copy = async () => { try { await navigator.clipboard.writeText(done.link); toast(t('common.copied')); } catch {} };
   const [sl, setSl] = useState<{ slots: { time: string; available: boolean; reason?: string }[]; dayOff: boolean; reason?: string } | null>(null);
   useEffect(() => {

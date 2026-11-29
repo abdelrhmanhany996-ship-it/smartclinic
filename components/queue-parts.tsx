@@ -99,7 +99,7 @@ export function ShareModal({ id, onClose, title }: { id: string | null; onClose:
   const [lang, setLang] = useState<string>(locale);
   const [d, setD] = useState<any>(null);
   useEffect(() => { if (!id) return; setD(null); api(`/api/appointments/${id}/share?lang=${lang}`).then(setD).catch((e) => toast(e.message, 'err')); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [id]);
-  const change = (l: string) => { setLang(l); api(`/api/appointments/${id}/share?lang=${l}`).then(setD); };
+  const change = (l: string) => { setLang(l); api(`/api/appointments/${id}/share?lang=${l}`).then(setD).catch((e) => toast(e.message, 'err')); };
   const copy = async () => { try { await navigator.clipboard.writeText(d.link); } catch { const i = document.createElement('input'); i.value = d.link; document.body.appendChild(i); i.select(); document.execCommand('copy'); i.remove(); } toast(t('common.copied')); };
   return (
     <Modal open={!!id} onClose={onClose} title={title ?? t('q.sendLink')} wide>
@@ -113,7 +113,7 @@ export function ShareBody({ d, lang, change, copy }: { d: any; lang: string; cha
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2"><span className="rounded-lg bg-primary px-3 py-1 text-lg font-bold text-primary-fg">{d.ticket}</span><span className="text-sm text-muted">{d.patient} · {d.phone}</span></div>
-        <Select value={lang} onChange={(e) => change(e.target.value)} className="!w-auto" aria-label={t('conf.lang')}><option value="en">English</option><option value="ar">العربية</option></Select>
+        <Select value={d.lang ?? lang} onChange={(e) => change(e.target.value)} className="!w-auto" aria-label={t('conf.lang')}><option value="en">English</option><option value="ar">العربية</option></Select>
       </div>
       <pre dir="auto" className="max-h-52 overflow-auto whitespace-pre-wrap rounded-xl bg-surface p-4 font-sans text-sm leading-relaxed">{d.message}</pre>
       <div className="grid gap-2 sm:grid-cols-3">

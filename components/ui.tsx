@@ -1,5 +1,5 @@
 'use client';
-import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, useEffect, useId } from 'react';
+import { ComponentProps, ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, useEffect, useId } from 'react';
 import clsx from 'clsx';
 import { Languages, Loader2, Moon, Sun, X } from 'lucide-react';
 import { usePrefs } from './providers';
@@ -74,7 +74,7 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 const inputCls = 'h-10 w-full rounded-lg border border-line bg-raised px-3 text-sm text-ink placeholder:text-muted/70 transition hover:border-[color-mix(in_srgb,var(--text)_22%,var(--border))] focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary/20 disabled:opacity-60';
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(inputCls, p.className)} />;
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(inputCls, 'pe-8', p.className)} />;
-export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(inputCls, 'h-auto min-h-20 py-2', p.className)} />;
+export const Textarea = (p: ComponentProps<'textarea'>) => <textarea {...p} className={cx(inputCls, 'h-auto min-h-20 py-2', p.className)} />;
 
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
   const { t } = usePrefs();

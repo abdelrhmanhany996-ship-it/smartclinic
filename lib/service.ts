@@ -221,7 +221,7 @@ export async function appointmentShare(clinicId: string, id: string, lang?: Lang
   if (onlyDoctorId && r.doctor_id !== onlyDoctorId) throw bad('Not your patient', 403); // a doctor may only fetch links for their own patients
   const l: Lang = lang ?? (clinic.settings.language === 'ar' ? 'ar' : 'en');
   const link = trackLink(r.token);
-  const text = confirmationMessage({ clinic: l === 'ar' && clinic.name_ar ? clinic.name_ar : clinic.name, doctor: l === 'ar' && r.dname_ar ? r.dname_ar : r.dname, date: String(r.appt_date), time: r.t, ticket: r.ticket_code, link, patient: r.full_name, lang: l });
+  const text = confirmationMessage({ clinic: l === 'ar' && clinic.name_ar ? clinic.name_ar : clinic.name, doctor: l === 'ar' && r.dname_ar ? r.dname_ar : r.dname, date: String(r.appt_date), time: r.t, ticket: r.ticket_code, link, patient: r.full_name, lang: l, template: clinic.settings[l === 'ar' ? 'msg_ar' : 'msg_en'] });
   return { id: r.id, patientId: r.patient_id, ticket: r.ticket_code, token: r.token, link, message: text, whatsappUrl: whatsappUrl(r.phone, text), telegramUrl: telegramUrl(link, text), time: r.t, date: r.appt_date, patient: r.full_name, phone: r.phone, doctor: r.dname, lang: l };
 }
 
