@@ -99,3 +99,10 @@ Live: https://smartclinic-abdelrhman-se.vercel.app · Repo: abdelrhmanhany996-sh
 - **Doctor workspace** redesigned as a clinical master-detail view: patient list (triage badges, abnormal vitals, allergy markers) + snapshot of the selected patient (timer ring while in consultation, allergy / chronic-condition alerts, vitals with flags and chief complaint, recent visits, last prescription, start/end, open record & prescribe, postpone, cancel).
 - Reception sees that triage was done, but not allergies or nurse notes; patients never see vitals in their app.
 - 139 end-to-end checks.
+
+## 13. Prescription pad, voice entry and data forms
+- **Voice dictation rewritten:** live "hearing…" preview, auto-restart while speaking, duplicate-result suppression (Android), clear errors (mic blocked, no mic, no network, language), spoken punctuation in Arabic and English (فاصلة، نقطة، سطر جديد / comma, period, new line), language switch while listening.
+- **Dictate a whole medicine:** "أوجمنتين ألف مجم مرتين يومياً لمدة سبعة أيام بعد الأكل" / "Augmentin 1 gram twice daily for 7 days after meals" is split into name, dose, frequency, duration and instructions (Arabic number words and Arabic-Indic digits understood, original spelling of the name kept). Per-row mic too.
+- **Prescription pad:** paper-style card with patient/date header, numbered medicine cards, one-tap chips for dose / frequency / duration / instructions, autocomplete from the doctor's own history (`/api/meds`), follow-up quick buttons (3 days, 1 week, 2 weeks, 1 month), sticky save bar.
+- **Add / edit patient form:** grouped sections (patient details, medical file, current visit), segmented controls for gender and contact method, blood-type chips, visit-type cards with icons, voice input on allergies / chronic conditions / notes / visit reason, `+20` prefix, sticky action bar.
+- 150 end-to-end checks (voice parser covered by tests).

@@ -134,3 +134,22 @@ export function Ring({ value, size = 120, stroke = 10, children, className }: { 
   );
 }
 export const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+
+/** Segmented radio group (gender, contact method…). */
+export function Segmented<T extends string>({ value, onChange, options, label, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; icon?: ReactNode }[]; label: string; className?: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className={cx('inline-flex w-full rounded-xl border border-line bg-surface p-1', className)}>
+      {options.map((o) => { const on = o.value === value; return (
+        <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
+          className={cx('flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition [&>svg]:size-4', on ? 'bg-card text-primary shadow-sm ring-1 ring-primary/30' : 'text-muted hover:text-ink')}>{o.icon}{o.label}</button>); })}
+    </div>
+  );
+}
+export function FormSection({ icon, title, children, className }: { icon: ReactNode; title: string; children: ReactNode; className?: string }) {
+  return (
+    <fieldset className={cx('rounded-2xl border border-line bg-surface/50 p-4 sm:col-span-2 sm:p-5', className)}>
+      <legend className="flex items-center gap-2 px-2 text-xs font-extrabold uppercase tracking-wider text-primary [&>svg]:size-4">{icon}{title}</legend>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}

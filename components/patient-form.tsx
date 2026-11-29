@@ -1,13 +1,16 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Button, Field, Input, Modal, Select, Textarea, cx } from './ui';
+import { CalendarClock, ClipboardCheck, FlaskConical, ScanLine, Stethoscope } from 'lucide-react';
+import { Button, Field, FormSection, Input, Modal, Select, Textarea, cx } from './ui';
+import { Dictate } from './dictate';
+import { joinText } from '@/lib/voice';
 import { ShareBody } from './queue-parts';
 import { PatientFields, PatientValues, blankPatient } from './patient-fields';
 import { usePrefs } from './providers';
 import { api, openBlank } from '@/lib/client';
 import { dayOffKey } from '@/lib/schedule';
 
-const CHIPS = ['consultation', 'follow_up', 'xray', 'lab'] as const;
+const CHIPS = [['consultation', Stethoscope], ['follow_up', ClipboardCheck], ['xray', ScanLine], ['lab', FlaskConical]] as const;
 
 /** Add patient + book the visit, then open WhatsApp/Telegram with the message containing the patient's private link. */
 export interface EditTarget { patientId: string; values: PatientValues; appt: null | { id: string; date: string; time: string; visitType: string; reason: string | null; doctorId: string; status: string } }
@@ -77,24 +80,26 @@ export function AddPatientModal({ open, onClose, onCreated, doctors, myDoctorId,
     <Modal open={open} onClose={onClose} title={done ? t('conf.title') : edit ? t('pt.editProfile') : t('pt.addPatient')} wide>
       {done ? <div className="space-y-3"><p className="text-sm text-muted">{t('new.sendManual')}</p><ShareBody d={done} lang={lang} change={changeLang} copy={copy} />
         <div className="flex justify-end"><Button onClick={onClose}>{t('common.close')}</Button></div></div> : (
-      <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (valid) save(); }}>
+      <form className="grid gap-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (valid) save(); }}>
         <PatientFields v={pv} set={(k, val) => set(k, val)} medical={!!medical} />
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-1 sm:col-span-2"><p className="text-sm font-semibold text-primary">{t('dr.currentVisit')}</p>
-          {edit && !edit.appt && <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" className="size-4 accent-[var(--primary)]" checked={bookNew} onChange={(e) => setBookNew(e.target.checked)} />{t('new.bookVisit')}</label>}</div>
-        {!hasVisit && <p className="text-sm text-muted sm:col-span-2">{t('new.noActiveVisit')}</p>}
-        {hasVisit && <>
-        <Field label={t('new.examDate')} error={win?.dayOff ? t(dayOffKey(win.reason)) : undefined}>{(id) => <Input id={id} type="date" required min={today} disabled={locked} value={f.date} onChange={(e) => set('date', e.target.value)} />}</Field>
-        {!myDoctorId && <Field label={t('common.doctor')}>{(id) => <Select id={id} value={f.doctorId} onChange={(e) => set('doctorId', e.target.value)}>{doctors.filter((d) => d.active).map((d) => <option key={d.id} value={d.id}>{locale === 'ar' && d.name_ar ? d.name_ar : d.name}</option>)}</Select>}</Field>}
-        <Field label={t('new.timeOptional')} error={!win?.dayOff && timeErr ? timeErr : undefined} hint={win?.from ? `${t('new.hours', { from: win.from, to: win.to! })} · ${t('new.timeHint')}` : t('new.timeHint')}>{(id) => <Input id={id} type="time" disabled={locked} value={f.time} onChange={(e) => set('time', e.target.value)} />}</Field>
-        <div className="sm:col-span-2"><Field label={t('new.reason')}>{(id) => <div className="space-y-2">
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('new.visitType')}>{CHIPS.map((c) => <button key={c} type="button" role="radio" aria-checked={f.visitType === c} onClick={() => set('visitType', c)}
-            className={cx('h-9 rounded-full border px-4 text-sm font-medium transition', f.visitType === c ? 'border-primary bg-primary text-primary-fg' : 'border-line hover:bg-surface')}>{t(`visit.${c}`)}</button>)}</div>
-          <Textarea id={id} dir="auto" rows={3} value={f.reason} onChange={(e) => set('reason', e.target.value)} placeholder={t('new.reasonHint')} maxLength={1000} /></div>}</Field></div>
-        </>}
-        {err && <p role="alert" className="rounded-lg bg-[var(--bad-bg)] px-3 py-2 text-sm text-[var(--bad-fg)] sm:col-span-2">{err}</p>}
-        <div className="flex flex-wrap justify-end gap-2 sm:col-span-2"><Button type="button" variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button type="submit" loading={busy} disabled={!valid} title={t('new.openChannel', { channel: chName })}>{t('common.save')}</Button></div>
-        {hasVisit && <p className="text-xs text-muted sm:col-span-2">{t('new.openChannel', { channel: chName })}</p>}
+        <FormSection icon={<CalendarClock />} title={t('dr.currentVisit')}>
+          {edit && !edit.appt && <label className="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><input type="checkbox" className="size-4 accent-[var(--primary)]" checked={bookNew} onChange={(e) => setBookNew(e.target.checked)} />{t('new.bookVisit')}</label>}
+          {!hasVisit && <p className="text-sm text-muted sm:col-span-2">{t('new.noActiveVisit')}</p>}
+          {hasVisit && <>
+            <Field label={t('new.examDate')} error={win?.dayOff ? t(dayOffKey(win.reason)) : undefined}>{(id) => <Input id={id} type="date" required min={today} disabled={locked} value={f.date} onChange={(e) => set('date', e.target.value)} />}</Field>
+            <Field label={t('new.timeOptional')} error={!win?.dayOff && timeErr ? timeErr : undefined} hint={win?.from ? `${t('new.hours', { from: win.from, to: win.to! })} · ${t('new.timeHint')}` : t('new.timeHint')}>{(id) => <Input id={id} type="time" disabled={locked} value={f.time} onChange={(e) => set('time', e.target.value)} />}</Field>
+            {!myDoctorId && <Field label={t('common.doctor')}>{(id) => <Select id={id} value={f.doctorId} onChange={(e) => set('doctorId', e.target.value)}>{doctors.filter((d) => d.active).map((d) => <option key={d.id} value={d.id}>{locale === 'ar' && d.name_ar ? d.name_ar : d.name}</option>)}</Select>}</Field>}
+            <div className="space-y-2 sm:col-span-2"><p className="text-sm font-medium">{t('new.visitType')}</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label={t('new.visitType')}>{CHIPS.map(([c, I]) => { const on = f.visitType === c; return (
+                <button key={c} type="button" role="radio" aria-checked={on} onClick={() => set('visitType', c)} className={cx('flex flex-col items-center gap-1.5 rounded-2xl border px-3 py-3 text-sm font-semibold transition [&>svg]:size-5', on ? 'border-primary bg-primary-soft text-primary shadow-sm ring-1 ring-primary/30' : 'border-line bg-card text-muted hover:border-primary/40 hover:text-ink')}><I />{t(`visit.${c}`)}</button>); })}</div></div>
+            <div className="sm:col-span-2"><Field label={t('new.reason')}>{(id) => <div className="space-y-2"><Textarea id={id} dir="auto" rows={3} value={f.reason} onChange={(e) => set('reason', e.target.value)} placeholder={t('new.reasonHint')} maxLength={1000} /><Dictate lang={locale === 'ar' ? 'ar-EG' : 'en-US'} onText={(x) => set('reason', joinText(f.reason, x))} /></div>}</Field></div>
+          </>}
+        </FormSection>
+        {err && <p role="alert" className="rounded-xl bg-[var(--bad-bg)] px-4 py-3 text-sm font-medium text-[var(--bad-fg)] sm:col-span-2">{err}</p>}
+        <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card/95 p-3 shadow-[0_-12px_24px_-16px_rgba(0,0,0,.25)] backdrop-blur sm:col-span-2">
+          {hasVisit ? <p className="text-xs text-muted">{t('new.openChannel', { channel: chName })}</p> : <span />}
+          <div className="flex gap-2"><Button type="button" variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+            <Button type="submit" loading={busy} disabled={!valid} title={t('new.openChannel', { channel: chName })}>{t('common.save')}</Button></div></div>
       </form>)}
     </Modal>
   );

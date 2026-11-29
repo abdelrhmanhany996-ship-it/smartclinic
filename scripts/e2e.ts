@@ -5,6 +5,7 @@
  */
 import './env';
 import { q, pool } from '../lib/db';
+import { applyVoiceCommands, joinText, parseMedicine } from '../lib/voice';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
 let pass = 0, fail = 0;
@@ -26,6 +27,18 @@ const notes = async (token: string) => (await track(token)).notifications.map((n
 
 async function main() {
   console.log('SmartClinic E2E →', BASE);
+  console.log('\n[0] Voice dictation parser');
+  const pm = (x: string, l: 'ar' | 'en') => parseMedicine(x, l); const eq = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
+  ok(eq(pm('Augmentin 1 gram twice daily for 7 days after meals', 'en'), { name: 'Augmentin', dose: '1 g', frequency: 'Twice daily', duration: '7 days', notes: 'After meals' }), 'English: name, dose, frequency, duration and instructions are split correctly');
+  ok(eq(pm('Panadol two tablets three times daily for 5 days', 'en'), { name: 'Panadol', dose: '2 tablets', frequency: '3 times daily', duration: '5 days', notes: '' }), 'English number words (two, three) understood');
+  ok(eq(pm('Metformin 500 mg every 12 hours with food', 'en'), { name: 'Metformin', dose: '500 mg', frequency: 'Every 12 hours', duration: '', notes: 'With food' }), 'English: "every 12 hours" and "with food"');
+  ok(eq(pm('أوجمنتين ألف مجم مرتين يومياً لمدة سبعة أيام بعد الأكل', 'ar'), { name: 'أوجمنتين', dose: '1000 مجم', frequency: 'مرتين يوميًا', duration: '7 أيام', notes: 'بعد الأكل' }), 'Arabic: spoken number words, tanween and original spelling of the name are handled');
+  ok(eq(pm('بانادول حبتين ثلاث مرات يومياً لمدة خمسة أيام', 'ar'), { name: 'بانادول', dose: 'قرصين', frequency: '3 مرات يوميًا', duration: '5 أيام', notes: '' }), 'Arabic: "حبتين" = 2 tablets, "ثلاث مرات" = 3 times');
+  ok(eq(pm('بروفين ٤٠٠ مجم كل ٨ ساعات عند اللزوم', 'ar'), { name: 'بروفين', dose: '400 مجم', frequency: 'كل 8 ساعات', duration: '', notes: 'عند اللزوم' }), 'Arabic-Indic digits (٤٠٠) and "as needed"');
+  ok(eq(pm('اوتريفين بخه كل 6 ساعات لمدة اسبوع', 'ar'), { name: 'اوتريفين', dose: '1 بخة', frequency: 'كل 6 ساعات', duration: 'أسبوع', notes: '' }), 'Arabic: puff without a number, "اسبوع"');
+  ok(joinText('Fever', 'comma cough') === 'Fever, cough' && joinText('fever, cough', 'period new line rest') === 'fever, cough.\nrest', 'English spoken punctuation (comma, period, new line) is converted and spaced correctly');
+  ok(applyVoiceCommands('حرارة فاصلة كحة نقطة سطر جديد راحة') === 'حرارة، كحة.\nراحة', 'Arabic spoken punctuation (فاصلة، نقطة، سطر جديد) uses Arabic marks and a real new line');
+
   const rec = await new Client().login('reception@nilecare.demo', 'Demo@123');
   const doc = await new Client().login('sara@nilecare.demo', 'Demo@123');
   // keep the test independent of the time of day: use a zone that has the same calendar date as Cairo but a daytime clock
@@ -117,6 +130,8 @@ async function main() {
   await rec.req('/api/clinic', { settings: { notify_ahead_threshold: 1 } }, 'PATCH');
 
   console.log('\n[7] Doctor permissions');
+  const meds = await doc.req('/api/meds'); ok(meds.status === 200 && Array.isArray(meds.j), 'doctor gets medicine-name suggestions from own history');
+  ok((await rec.req('/api/meds')).status === 403, 'reception cannot read the medicine suggestions');
   const omar = cl.doctors.find((d: any) => d.code.trim() === 'B');
   const oq = (await rec.req(`/api/queue?doctorId=${omar.id}&date=${today}`)).j.items.find((i: any) => ['booked', 'checked_in'].includes(i.status));
   ok((await doc.req(`/api/appointments/${oq.id}/action`, { action: 'cancel' })).status === 403, "doctor cannot cancel another doctor's patient");

@@ -5,7 +5,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { AlertTriangle, ArrowLeft, CheckCircle2, FileText, MessageCircle, Plus, Printer, Send, Trash2, Pencil } from 'lucide-react';
 import { PageHeader } from '@/components/shell';
 import { Button, Card, CardHeader, Field, Input, Modal, Select, Skeleton, StatusChip, Textarea, Time, cx } from '@/components/ui';
-import { Dictate } from '@/components/dictate';
+import { RxPad, emptyMed, Med } from '@/components/rx-pad';
 import { AddPatientModal } from '@/components/patient-form';
 import { RxPrint, ageOf, rxLabels, RxPrintData } from '@/components/rx-print';
 import { usePrefs } from '@/components/providers';
@@ -13,7 +13,6 @@ import { api, openBlank, useLive } from '@/lib/client';
 import { useClinic } from '@/components/useClinic';
 import { ShareModal, useActions } from '@/components/queue-parts';
 
-const emptyItem = () => ({ name: '', dose: '', frequency: '', duration: '', notes: '' });
 
 function PatientRecord() {
   const { t, toast, locale, dir } = usePrefs();
@@ -24,7 +23,7 @@ function PatientRecord() {
   const cur = appt.data?.items.find((i: any) => i.id === apptId);
   const { run, busy } = useActions(() => { appt.reload(); reload(); });
 
-  const [dx, setDx] = useState(''); const [items, setItems] = useState([emptyItem()]); const [advice, setAdvice] = useState(''); const [follow, setFollow] = useState('');
+  const [dx, setDx] = useState(''); const [items, setItems] = useState<Med[]>([emptyMed()]); const [advice, setAdvice] = useState(''); const [follow, setFollow] = useState('');
   const [dictLang, setDictLang] = useState(locale === 'ar' ? 'ar-EG' : 'en-US'); const [saving, setSaving] = useState<null | 'print' | 'send'>(null);
   const [printing, setPrinting] = useState<RxPrintData | null>(null); const [edit, setEdit] = useState(false);
   const setItem = (i: number, k: string, v: string) => setItems((x) => x.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
@@ -44,7 +43,7 @@ function PatientRecord() {
       await api(`/api/patients/${id}/prescriptions`, { body: { appointmentId: cur?.id ?? null, diagnosis: dx || null, items: clean, advice: advice || null, followUpDate: follow || null, send: true } });
       toast(t('rx.sent'));
       const snapshot = { doctorName: clinic.data ? me?.name : '', specialty: '', createdAt: new Date().toISOString(), diagnosis: dx, items: clean, advice, followUpDate: follow };
-      setDx(''); setItems([emptyItem()]); setAdvice(''); setFollow(''); await reload();
+      setDx(''); setItems([emptyMed()]); setAdvice(''); setFollow(''); await reload();
       if (alsoPrint) { const fresh = await api<any>(`/api/patients/${id}`); print(fresh.prescriptions[0] ?? snapshot); }
     } catch (e: any) { toast(e.message, 'err'); } finally { setSaving(null); }
   };
@@ -75,35 +74,8 @@ function PatientRecord() {
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          <Card>
-            <CardHeader title={<span className="inline-flex items-center gap-2"><FileText className="size-5 text-primary" />{t('rx.title')}</span>} sub={cur ? t('rx.linked') : undefined}
-              right={<Select value={dictLang} onChange={(e) => setDictLang(e.target.value)} className="!w-auto" aria-label={t('rx.dictLang')}><option value="ar-EG">🎙 العربية</option><option value="en-US">🎙 English</option></Select>} />
-            <div className="space-y-5 p-5">
-              <Field label={t('rx.diagnosis')}>{(fid) => <div className="space-y-2"><Textarea id={fid} dir="auto" rows={2} value={dx} onChange={(e) => setDx(e.target.value)} /><Dictate lang={dictLang} onText={append(setDx)} /></div>}</Field>
-              <div>
-                <p className="mb-2 text-sm font-medium">{t('rx.meds')}</p>
-                <div className="space-y-3">
-                  {items.map((it, i) => (
-                    <div key={i} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-[2fr_1fr_1.2fr_1fr_auto]">
-                      <Input dir="auto" placeholder={t('rx.med')} aria-label={t('rx.med')} value={it.name} onChange={(e) => setItem(i, 'name', e.target.value)} />
-                      <Input dir="auto" placeholder={t('rx.dose')} aria-label={t('rx.dose')} value={it.dose} onChange={(e) => setItem(i, 'dose', e.target.value)} />
-                      <Input dir="auto" placeholder={t('rx.freq')} aria-label={t('rx.freq')} value={it.frequency} onChange={(e) => setItem(i, 'frequency', e.target.value)} />
-                      <Input dir="auto" placeholder={t('rx.duration')} aria-label={t('rx.duration')} value={it.duration} onChange={(e) => setItem(i, 'duration', e.target.value)} />
-                      <button type="button" onClick={() => setItems((x) => (x.length > 1 ? x.filter((_, j) => j !== i) : [emptyItem()]))} aria-label="Remove" className="grid size-10 place-items-center rounded-lg text-muted hover:bg-surface hover:text-danger"><Trash2 className="size-4" /></button>
-                      <Input dir="auto" className="sm:col-span-4" placeholder={t('rx.medNotes')} aria-label={t('rx.medNotes')} value={it.notes} onChange={(e) => setItem(i, 'notes', e.target.value)} />
-                      <div className="sm:col-span-5"><Dictate lang={dictLang} onText={(txt) => setItem(i, 'notes', (it.notes ? it.notes + ' ' : '') + txt)} /></div>
-                    </div>))}
-                </div>
-                <Button type="button" variant="soft" size="sm" className="mt-3" icon={<Plus className="size-4" />} onClick={() => setItems((x) => [...x, emptyItem()])}>{t('rx.addMed')}</Button>
-              </div>
-              <Field label={t('rx.advice')}>{(fid) => <div className="space-y-2"><Textarea id={fid} dir="auto" rows={4} value={advice} onChange={(e) => setAdvice(e.target.value)} /><Dictate lang={dictLang} onText={append(setAdvice)} /></div>}</Field>
-              <Field label={t('rx.followUp')}>{(fid) => <Input id={fid} type="date" min={new Date().toISOString().slice(0, 10)} value={follow} onChange={(e) => setFollow(e.target.value)} className="!w-auto" />}</Field>
-              <div className="flex flex-wrap justify-end gap-3 border-t border-line pt-5">
-                <Button size="lg" variant="secondary" icon={<Send className="size-5" />} loading={saving === 'send'} disabled={!!saving} onClick={() => save(false)}>{t('rx.saveSend')}</Button>
-                <Button size="lg" icon={<Printer className="size-5" />} loading={saving === 'print'} disabled={!!saving} onClick={() => save(true)}>{t('rx.saveSendPrint')}</Button>
-              </div>
-            </div>
-          </Card>
+          <RxPad patientName={p.fullName} age={age} doctorName={me?.name} dx={dx} setDx={setDx} items={items} setItems={setItems} advice={advice} setAdvice={setAdvice} follow={follow} setFollow={setFollow}
+            dictLang={dictLang} setDictLang={setDictLang} onSave={save} saving={saving} linked={!!cur} />
 
           <Card>
             <CardHeader title={t('rx.history')} />

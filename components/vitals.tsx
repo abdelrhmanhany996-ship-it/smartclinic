@@ -5,6 +5,7 @@ import { Button, Field, Input, Modal, Textarea, cx } from './ui';
 import { Dictate } from './dictate';
 import { usePrefs } from './providers';
 import { api } from '@/lib/client';
+import { joinText } from '@/lib/voice';
 import { Vitals, bmi, levelOf, vitalFlags, worst, Level } from '@/lib/clinical';
 
 const tone: Record<Level, string> = { ok: 'bg-surface text-ink', warn: 'bg-[var(--wait-bg)] text-[var(--wait-fg)]', crit: 'bg-[var(--bad-bg)] text-[var(--bad-fg)] ring-1 ring-[var(--bad-fg)]/40' };
@@ -82,7 +83,7 @@ export function VitalsForm({ appt, onClose, onSaved }: { appt: { id: string; tic
           <div className="rounded-xl bg-surface p-3"><p className="text-xs font-semibold text-muted">{t('vt.bmi')}</p><p className="tnum text-2xl font-extrabold">{b ?? '—'}</p></div>
         </div>
         {flags.some((x) => x.level !== 'ok') && <p role="status" className="rounded-xl bg-[var(--wait-bg)] px-3 py-2 text-sm font-medium text-[var(--wait-fg)]">{t('vt.flagHint')}</p>}
-        <Field label={t('vt.complaint')}>{(id) => <div className="space-y-2"><Textarea id={id} dir="auto" rows={2} value={f.complaint ?? ''} onChange={(e) => set('complaint', e.target.value)} placeholder={t('vt.complaintHint')} /><Dictate lang={locale === 'ar' ? 'ar-EG' : 'en-US'} onText={(x) => set('complaint', ((f.complaint ?? '') + ' ' + x).trim())} /></div>}</Field>
+        <Field label={t('vt.complaint')}>{(id) => <div className="space-y-2"><Textarea id={id} dir="auto" rows={2} value={f.complaint ?? ''} onChange={(e) => set('complaint', e.target.value)} placeholder={t('vt.complaintHint')} /><Dictate lang={locale === 'ar' ? 'ar-EG' : 'en-US'} onText={(x) => set('complaint', joinText(f.complaint ?? '', x))} /></div>}</Field>
         <Field label={t('vt.notes')}>{(id) => <Textarea id={id} dir="auto" rows={2} value={f.notes ?? ''} onChange={(e) => set('notes', e.target.value)} />}</Field>
         {err && <p role="alert" className="rounded-lg bg-[var(--bad-bg)] px-3 py-2 text-sm text-[var(--bad-fg)]">{err}</p>}
         <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={onClose}>{t('common.cancel')}</Button><Button type="submit" loading={busy}>{t('vt.save')}</Button></div>
