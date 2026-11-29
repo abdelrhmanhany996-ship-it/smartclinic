@@ -1,9 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { CalendarClock, ClipboardCheck, FlaskConical, ScanLine, Stethoscope } from 'lucide-react';
-import { Button, Field, FormSection, Input, Modal, Select, Textarea, cx } from './ui';
-import { Dictate } from './dictate';
-import { joinText } from '@/lib/voice';
+import { Button, Field, FormSection, Input, Modal, Select, cx } from './ui';
 import { ShareBody } from './queue-parts';
 import { PatientFields, PatientValues, blankPatient } from './patient-fields';
 import { usePrefs } from './providers';
@@ -64,16 +62,15 @@ export function AddPatientModal({ open, onClose, onCreated, doctors, myDoctorId,
   };
   const changeLang = async (l: string) => { setLang(l); setDone(await api(`/api/appointments/${done.id}/share?lang=${l}`)); };
   const copy = async () => { try { await navigator.clipboard.writeText(done.link); toast(t('common.copied')); } catch {} };
-  const [win, setWin] = useState<{ dayOff: boolean; reason?: string; from?: string; to?: string } | null>(null);
+  const [sl, setSl] = useState<{ slots: { time: string; available: boolean; reason?: string }[]; dayOff: boolean; reason?: string } | null>(null);
   useEffect(() => {
     if (!open || !hasVisit || !f.doctorId || !f.date) return;
-    let live = true; setWin(null);
-    api(`/api/slots?doctorId=${f.doctorId}&date=${f.date}`).then((r) => live && setWin({ dayOff: r.dayOff, reason: r.reason, from: r.window?.from, to: r.window?.to })).catch(() => {});
+    let live = true; setSl(null);
+    api(`/api/slots?doctorId=${f.doctorId}&date=${f.date}`).then((r) => live && setSl({ slots: r.slots, dayOff: r.dayOff, reason: r.reason })).catch(() => live && setSl({ slots: [], dayOff: false }));
     return () => { live = false; };
   }, [open, hasVisit, f.doctorId, f.date]);
-  const toM = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
-  const outside = !!win && !win.dayOff && !!f.time && !!win.from && !!win.to && (toM(f.time) < toM(win.from) || toM(f.time) >= toM(win.to));
-  const timeErr = win?.dayOff ? t(dayOffKey(win.reason)) : outside ? t('new.outsideHours', { from: win!.from!, to: win!.to! }) : '';
+  const own = edit?.appt && edit.appt.date === f.date && edit.appt.doctorId === f.doctorId ? edit.appt.time : null; // the visit's own slot stays selectable
+  const timeErr = sl?.dayOff ? t(dayOffKey(sl.reason)) : '';
   const valid = f.fullName.trim().length >= 2 && f.phone.replace(/\D/g, '').length >= 8 && (!hasVisit || (!!f.date && !!f.doctorId && !timeErr));
 
   return (
@@ -86,13 +83,20 @@ export function AddPatientModal({ open, onClose, onCreated, doctors, myDoctorId,
           {edit && !edit.appt && <label className="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><input type="checkbox" className="size-4 accent-[var(--primary)]" checked={bookNew} onChange={(e) => setBookNew(e.target.checked)} />{t('new.bookVisit')}</label>}
           {!hasVisit && <p className="text-sm text-muted sm:col-span-2">{t('new.noActiveVisit')}</p>}
           {hasVisit && <>
-            <Field label={t('new.examDate')} error={win?.dayOff ? t(dayOffKey(win.reason)) : undefined}>{(id) => <Input id={id} type="date" required min={today} disabled={locked} value={f.date} onChange={(e) => set('date', e.target.value)} />}</Field>
-            <Field label={t('new.timeOptional')} error={!win?.dayOff && timeErr ? timeErr : undefined} hint={win?.from ? `${t('new.hours', { from: win.from, to: win.to! })} · ${t('new.timeHint')}` : t('new.timeHint')}>{(id) => <Input id={id} type="time" disabled={locked} value={f.time} onChange={(e) => set('time', e.target.value)} />}</Field>
+            <Field label={t('new.examDate')} error={sl?.dayOff ? t(dayOffKey(sl?.reason)) : undefined}>{(id) => <Input id={id} type="date" required min={today} disabled={locked} value={f.date} onChange={(e) => set('date', e.target.value)} />}</Field>
             {!myDoctorId && <Field label={t('common.doctor')}>{(id) => <Select id={id} value={f.doctorId} onChange={(e) => set('doctorId', e.target.value)}>{doctors.filter((d) => d.active).map((d) => <option key={d.id} value={d.id}>{locale === 'ar' && d.name_ar ? d.name_ar : d.name}</option>)}</Select>}</Field>}
             <div className="space-y-2 sm:col-span-2"><p className="text-sm font-medium">{t('new.visitType')}</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label={t('new.visitType')}>{CHIPS.map(([c, I]) => { const on = f.visitType === c; return (
                 <button key={c} type="button" role="radio" aria-checked={on} onClick={() => set('visitType', c)} className={cx('flex flex-col items-center gap-1.5 rounded-2xl border px-3 py-3 text-sm font-semibold transition [&>svg]:size-5', on ? 'border-primary bg-primary-soft text-primary shadow-sm ring-1 ring-primary/30' : 'border-line bg-card text-muted hover:border-primary/40 hover:text-ink')}><I />{t(`visit.${c}`)}</button>); })}</div></div>
-            <div className="sm:col-span-2"><Field label={t('new.reason')}>{(id) => <div className="space-y-2"><Textarea id={id} dir="auto" rows={3} value={f.reason} onChange={(e) => set('reason', e.target.value)} placeholder={t('new.reasonHint')} maxLength={1000} /><Dictate lang={locale === 'ar' ? 'ar-EG' : 'en-US'} onText={(x) => set('reason', joinText(f.reason, x))} /></div>}</Field></div>
+            <div className="space-y-2 sm:col-span-2"><p className="text-sm font-medium">{t('new.slots')} <span className="font-normal text-muted">· {t('new.timeHint')}</span></p>
+              {sl === null ? <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{Array.from({ length: 10 }).map((_, i) => <span key={i} className="h-10 animate-pulse rounded-lg bg-surface" />)}</div>
+                : sl.dayOff ? <p className="rounded-lg bg-[var(--wait-bg)] p-3 text-sm font-medium text-[var(--wait-fg)]">{timeErr}</p>
+                : sl.slots.length === 0 ? <p className="rounded-lg bg-surface p-3 text-sm text-muted">{t('new.noSlots')}</p>
+                : <div role="radiogroup" aria-label={t('new.slots')} className="grid max-h-56 grid-cols-3 gap-2 overflow-auto scroll-thin sm:grid-cols-5">
+                  {sl.slots.map((x) => { const ok = x.available || x.time === own; return (
+                    <button key={x.time} type="button" role="radio" aria-checked={f.time === x.time} disabled={locked || !ok} onClick={() => set('time', f.time === x.time ? '' : x.time)}
+                      className={cx('h-10 rounded-lg border text-sm font-semibold tabular-nums transition', f.time === x.time ? 'border-primary bg-primary text-primary-fg shadow' : 'border-line hover:border-primary hover:bg-primary-soft', !ok && 'cursor-not-allowed opacity-35 line-through hover:border-line hover:bg-transparent')}>{x.time}</button>); })}</div>}
+            </div>
           </>}
         </FormSection>
         {err && <p role="alert" className="rounded-xl bg-[var(--bad-bg)] px-4 py-3 text-sm font-medium text-[var(--bad-fg)] sm:col-span-2">{err}</p>}
