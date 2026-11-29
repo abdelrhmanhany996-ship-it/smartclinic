@@ -115,3 +115,4 @@ Replaced the gradient/glow look with a flat, professional system: ink-navy sideb
 - **Doctor workspace** is now clinical only: counts (today / done / remaining), patient list, vitals snapshot, start/end consultation timer and prescription. Add-patient, postpone/cancel and sending moved to the nurse.
 - API: appointments, slots, patients and share endpoints accept the nurse role; prescriptions, doctor admin, staff and clinic settings stay closed (e2e: 153 checks).
 - Add/edit patient form simplified: medical file (blood type, allergies, chronic, notes) and visit-details textarea removed; visit time is now a grid of the doctor's available slots (tap to pick, tap again for "earliest").
+- Time slots shown in 12-hour format (3:00 PM / 3:00 م).

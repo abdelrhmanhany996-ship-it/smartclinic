@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { CalendarClock, ClipboardCheck, FlaskConical, ScanLine, Stethoscope } from 'lucide-react';
-import { Button, Field, FormSection, Input, Modal, Select, cx } from './ui';
+import { Button, Field, FormSection, Input, Modal, Select, Time, cx } from './ui';
 import { ShareBody } from './queue-parts';
 import { PatientFields, PatientValues, blankPatient } from './patient-fields';
 import { usePrefs } from './providers';
@@ -95,7 +95,7 @@ export function AddPatientModal({ open, onClose, onCreated, doctors, myDoctorId,
                 : <div role="radiogroup" aria-label={t('new.slots')} className="grid max-h-56 grid-cols-3 gap-2 overflow-auto scroll-thin sm:grid-cols-5">
                   {sl.slots.map((x) => { const ok = x.available || x.time === own; return (
                     <button key={x.time} type="button" role="radio" aria-checked={f.time === x.time} disabled={locked || !ok} onClick={() => set('time', f.time === x.time ? '' : x.time)}
-                      className={cx('h-10 rounded-lg border text-sm font-semibold tabular-nums transition', f.time === x.time ? 'border-primary bg-primary text-primary-fg shadow' : 'border-line hover:border-primary hover:bg-primary-soft', !ok && 'cursor-not-allowed opacity-35 line-through hover:border-line hover:bg-transparent')}>{x.time}</button>); })}</div>}
+                      className={cx('h-10 rounded-lg border text-sm font-semibold tabular-nums transition', f.time === x.time ? 'border-primary bg-primary text-primary-fg shadow' : 'border-line hover:border-primary hover:bg-primary-soft', !ok && 'cursor-not-allowed opacity-35 line-through hover:border-line hover:bg-transparent')}><Time v={x.time} /></button>); })}</div>}
             </div>
           </>}
         </FormSection>
