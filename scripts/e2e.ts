@@ -235,8 +235,11 @@ async function main() {
   const nurse = await new Client().login(nemail, 'Nurse-Pass-2026');
   const nap = (await rec.req('/api/appointments', { fullName: 'Triage Patient', phone: '01077712345', date: day, time: s2[Math.min(5, s2.length - 1)].time, doctorId: sara.id, visitType: 'consultation', channel: 'link' })).j;
   ok(!!nap.id, 'a booking exists for the nurse to triage');
-  ok((await nurse.req('/api/appointments?date=' + day)).status === 403 && (await nurse.req('/api/doctors', { name: 'X Y' })).status === 403 && (await nurse.req(`/api/patients/${pid}/prescriptions`)).status === 403, 'nurse cannot reach bookings list, doctor admin or prescriptions');
-  ok((await nurse.req(`/api/appointments/${nap.id}/action`, { action: 'start' })).status === 403 && (await nurse.req(`/api/appointments/${nap.id}/action`, { action: 'cancel' })).status === 403, 'nurse cannot start, end or cancel visits');
+  ok((await nurse.req('/api/appointments?date=' + day)).status === 200 && (await nurse.req('/api/doctors', { name: 'X Y' })).status === 403 && (await nurse.req(`/api/patients/${pid}/prescriptions`)).status === 403, 'nurse sees bookings but cannot reach doctor admin or prescriptions');
+  const nb = await nurse.req('/api/appointments', { fullName: 'Nurse Booked', phone: '01066612345', date: day, time: s2[Math.min(7, s2.length - 1)].time, doctorId: sara.id, visitType: 'consultation', channel: 'link' }); ok(nb.status === 200 && !!nb.j.id, 'nurse can add a patient / booking');
+  ok((await nurse.req(`/api/appointments/${nb.j.id}/share`)).status === 200, 'nurse can get the WhatsApp / Telegram link');
+  ok((await nurse.req(`/api/appointments/${nb.j.id}/action`, { action: 'start' })).status === 200 && (await nurse.req(`/api/appointments/${nb.j.id}/action`, { action: 'end' })).status === 200, 'nurse can start and end a visit');
+  const nb2 = await nurse.req('/api/appointments', { fullName: 'Nurse Cancel', phone: '01066612346', date: day, time: s2[Math.min(8, s2.length - 1)].time, doctorId: sara.id, visitType: 'consultation', channel: 'link' }); ok((await nurse.req(`/api/appointments/${nb2.j.id}/action`, { action: 'cancel' })).status === 200, 'nurse can cancel a booking');
   const nq = await nurse.req(`/api/queue?doctorId=${sara.id}&date=${day}`); ok(nq.status === 200 && nq.j.items.every((i: any) => !i.token), 'nurse sees the doctor queue without patient links');
   const bad = (b: any) => nurse.req(`/api/appointments/${nap.id}/vitals`, b);
   ok((await bad({})).status === 422 && (await bad({ bpSys: 80, bpDia: 90 })).status === 422 && (await bad({ bpSys: 120 })).status === 422 && (await bad({ tempC: 80 })).status === 422, 'vitals validation: empty, systolic<=diastolic, half a BP pair, impossible temperature');
@@ -246,7 +249,7 @@ async function main() {
   const rq = (await rec.req(`/api/queue?doctorId=${sara.id}&date=${day}`)).j.items.find((i: any) => i.id === nap.id);
   ok(rq.triaged === true && rq.allergies === null && rq.vitals.notes === null, 'reception sees that triage is done but not allergies / nurse notes');
   ok(!JSON.stringify(await track(nap.token)).includes('bpSys'), 'vitals are not exposed in the patient app payload');
-  const npat = await nurse.req(`/api/patients/${pid}`); ok(npat.status === 200 && npat.j.prescriptions === undefined && npat.j.patient.notes === undefined && npat.j.patient.allergies === 'Aspirin', 'nurse sees allergies/chronic but no prescriptions or doctor notes');
+  const npat = await nurse.req(`/api/patients/${pid}`); ok(npat.status === 200 && npat.j.prescriptions === undefined && npat.j.patient.allergies === 'Aspirin', 'nurse sees allergies/chronic but no prescriptions');
   ok((await nurse.req(`/api/patients/${nap.patientId ?? pid}/vitals`)).status === 200, 'nurse can read vitals history');
   const foreign = (await (await new Client().login('reception@alnoor.demo', 'Demo@123')).req('/api/clinic')).j.doctors[0].id; ok((await nurse.req(`/api/queue?doctorId=${foreign}&date=${today}`)).status === 404, "nurse cannot read another clinic's queue");
   ok((await rec.req(`/api/staff/${nn.j.id}`, { active: false }, 'PATCH')).status === 200 && (await nurse.req(`/api/queue?doctorId=${sara.id}&date=${day}`)).status === 401, 'disabling a nurse revokes the session immediately');

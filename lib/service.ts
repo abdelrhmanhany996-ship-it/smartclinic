@@ -244,7 +244,6 @@ export async function doAction(s: Session, id: string, action: Action, p: { date
     `select a.*, to_char(a.appt_time,'HH24:MI') t, to_char(a.appt_date,'YYYY-MM-DD') d, pt.full_name from appointments a join patients pt on pt.id=a.patient_id where a.id=$1 and a.clinic_id=$2`, [id, clinicId]);
   if (!a) throw bad('Appointment not found', 404);
   if (s.role === 'doctor' && !['start', 'end', 'cancel', 'reschedule', 'no_show'].includes(action)) throw bad('Not allowed', 403);
-  if (s.role === 'nurse' && action !== 'check_in') throw bad('Not allowed', 403);
   if (s.role === 'doctor' && a.doctor_id !== s.doctorId) throw bad('Not your patient', 403);
   if (!TRANSITIONS[action]?.includes(a.status)) throw bad(`Cannot ${action.replace('_', ' ')} an appointment that is ${a.status.replace('_', ' ')}`, 409);
   const clinic = await getClinic(clinicId);

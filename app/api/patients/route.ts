@@ -19,7 +19,7 @@ const patientSchema = z.object({
   fullName: z.string().trim().min(2).max(80), phone: z.string().min(7).max(20), channel: z.enum(['whatsapp', 'telegram', 'link']).default('whatsapp'),
   birthDate: date.nullish(), gender: z.enum(['male', 'female']).nullish(), allergies: z.string().max(500).nullish(), chronic: z.string().max(500).nullish(), bloodType: z.string().max(5).nullish(), notes: z.string().max(2000).nullish(),
 });
-export const POST = route(STAFF, async ({ user, req }) => {
+export const POST = route(ALL_STAFF, async ({ user, req }) => {
   const b = patientSchema.parse(await req.json());
   const clinic = await getClinic(user.clinicId!);
   const phone = normalizePhone(b.phone, clinic.settings.country_code);

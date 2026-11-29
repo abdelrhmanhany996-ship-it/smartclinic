@@ -109,3 +109,8 @@ Live: https://smartclinic-abdelrhman-se.vercel.app · Repo: abdelrhmanhany996-sh
 
 ## 14. Design system v3 — "Clinical Ink"
 Replaced the gradient/glow look with a flat, professional system: ink-navy sidebar with mint accent, cool-mist canvas, white hairline-bordered cards, deep-teal primary, tighter radii and density, Manrope + IBM Plex Sans Arabic, flat KPI tiles with a colour bar, compact status chips, ECG-line brand mark and motif (login, overview, now-serving, doctor workspace), boarding-pass style patient ticket with perforation, refreshed dark mode.
+
+## 15. Reception nurse & lean doctor workspace
+- **Nurse workspace** (`/nurse`): add patient (full form incl. allergies/chronic), WhatsApp / Telegram / copy-link sending, call button, record vitals, and every queue action (check-in, start, end, skip, postpone, cancel, no-show). New `/nurse/calendar`; `/nurse/patients` gets add + WhatsApp + history.
+- **Doctor workspace** is now clinical only: counts (today / done / remaining), patient list, vitals snapshot, start/end consultation timer and prescription. Add-patient, postpone/cancel and sending moved to the nurse.
+- API: appointments, slots, patients and share endpoints accept the nurse role; prescriptions, doctor admin, staff and clinic settings stay closed (e2e: 153 checks).

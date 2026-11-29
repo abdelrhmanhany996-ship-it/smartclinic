@@ -11,17 +11,17 @@ export const GET = route<{ id: string }>(ALL_STAFF, async ({ user, params }) => 
   if (!p) throw new HttpError(404, 'Patient not found');
   const visits = await q(`select a.id, a.ticket_code ticket, a.status, a.visit_type "visitType", a.reason, a.doctor_id "doctorId", to_char(a.appt_date,'YYYY-MM-DD') date, to_char(a.appt_time,'HH24:MI') time, d.name doctor
     from appointments a join doctors d on d.id=a.doctor_id where a.patient_id=$1 and a.clinic_id=$2 order by a.appt_date desc, a.appt_time desc limit 100`, [params.id, user.clinicId]);
-  // nurses: demographics, allergies/chronic conditions and vitals — no prescriptions, no doctor notes
-  if (user.role === 'nurse') return { patient: { ...p, notes: undefined }, visits, vitals: await vitalsHistory(user.clinicId!, params.id) };
+  // nurses: demographics, allergies/chronic conditions and vitals — no prescriptions
+  if (user.role === 'nurse') return { patient: p, visits, vitals: await vitalsHistory(user.clinicId!, params.id) };
   // medical content is for doctors only; reception sees demographics + visits
   if (user.role === 'doctor') { await audit(user, 'patient.view', 'patient', params.id); return { patient: p, visits, prescriptions: await listPrescriptions(user.clinicId!, params.id), vitals: await vitalsHistory(user.clinicId!, params.id) }; }
   return { patient: { ...p, allergies: undefined, chronic: undefined, bloodType: undefined }, visits };
 });
-export const PATCH = route<{ id: string }>(STAFF, async ({ user, req, params }) => {
+export const PATCH = route<{ id: string }>(ALL_STAFF, async ({ user, req, params }) => {
   const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
   const b = z.object({ fullName: z.string().trim().min(2).max(80), phone: z.string().min(7).max(20), notes: z.string().max(2000).nullable(), channel: z.enum(['whatsapp', 'telegram', 'link']), birthDate: date.nullable(), gender: z.enum(['male', 'female']).nullable(),
     allergies: z.string().max(500).nullable(), chronic: z.string().max(500).nullable(), bloodType: z.string().max(5).nullable() }).partial().parse(await req.json());
-  if (user.role !== 'doctor') { delete b.allergies; delete b.chronic; delete b.bloodType; }
+  if (user.role === 'receptionist') { delete b.allergies; delete b.chronic; delete b.bloodType; }
   let phone: string | undefined;
   if (b.phone) {
     const cc = (await getClinic(user.clinicId!)).settings.country_code;

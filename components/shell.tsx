@@ -29,6 +29,7 @@ const NAV: Record<string, Item[]> = {
   ],
   nurse: [
     { href: '/nurse', key: 'nav.triage', icon: <ClipboardPlus /> },
+    { href: '/nurse/calendar', key: 'nav.calendar', icon: <CalendarDays /> },
     { href: '/nurse/patients', key: 'nav.patients', icon: <Users /> },
   ],
   super_admin: [

@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, FileText, HeartPulse, Hourglass, Pill, Play, Stethoscope, Timer, UserRound } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileText, HeartPulse, Hourglass, Pill, Play, Stethoscope, UserRound } from 'lucide-react';
 import { PageHeader } from '@/components/shell';
 import { PulseLine, Button, Card, CardHeader, Empty, LiveDot, Ring, Skeleton, StatTile, StatusChip, Time, cx, initials } from '@/components/ui';
 import { VitalsBadge, VitalsGrid } from '@/components/vitals';
 import { usePrefs } from '@/components/providers';
 import { useLive } from '@/lib/client';
-import { RowActions, useActions } from '@/components/queue-parts';
+import { useActions } from '@/components/queue-parts';
 import { ageOf } from '@/components/rx-print';
 import { vitalFlags, worst } from '@/lib/clinical';
 
@@ -35,11 +35,10 @@ export default function DoctorHome() {
   return (
     <>
       <PageHeader title={t('dr.title')} sub={data?.doctor.name} right={<LiveDot ok={connected} />} />
-      <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="stagger grid gap-4 sm:grid-cols-3">
         <StatTile tone="teal" icon={<Stethoscope />} label={t('dr.today')} value={data ? items.filter((i) => i.status !== 'cancelled').length : '–'} />
-        <StatTile tone="amber" icon={<Hourglass />} label={t('dr.queueLeft')} value={data ? items.filter((i) => ['booked', 'checked_in'].includes(i.status)).length : '–'} />
         <StatTile tone="green" icon={<CheckCircle2 />} label={t('dr.doneToday')} value={data ? items.filter((i) => i.status === 'completed').length : '–'} />
-        <StatTile tone="blue" icon={<Timer />} label={t('q.avgConsult')} value={data ? `${data.doctor.effectiveAvg}′` : '–'} />
+        <StatTile tone="amber" icon={<Hourglass />} label={t('dr.queueLeft')} value={data ? items.filter((i) => ['booked', 'checked_in', 'skipped', 'in_consultation'].includes(i.status)).length : '–'} />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
@@ -85,7 +84,6 @@ export default function DoctorHome() {
                     ? <Button size="lg" className="!border-0 !bg-white !text-[#06222B] !shadow-none hover:!bg-white/90" icon={<CheckCircle2 className="size-5" />} loading={busy === selected.id + 'end'} onClick={() => run(selected.id, 'end')}>{t('act.end')}</Button>
                     : ['booked', 'checked_in'].includes(selected.status) && <Button size="lg" disabled={!!current} icon={<Play className="size-5" />} loading={busy === selected.id + 'start'} onClick={() => run(selected.id, 'start')}>{t('act.start')}</Button>}
                   <Link href={`/doctor/patients/${selected.patientId}?appt=${selected.id}`}><Button size="lg" variant={selected.status === 'in_consultation' ? 'secondary' : 'secondary'} className={selected.status === 'in_consultation' ? '!border-white/40 !bg-white/15 !text-current !shadow-none' : ''} icon={<Pill className="size-5" />}>{t('dw.prescribe')}</Button></Link>
-                  {!['in_consultation', 'completed', 'cancelled', 'no_show'].includes(selected.status) && <RowActions it={selected} doctorId={data.doctor.id} run={run} busy={busy} role="doctor" labeled hidePrimary />}
                 </div>
               </section>
 
