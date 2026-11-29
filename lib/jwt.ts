@@ -1,5 +1,5 @@
 import { SignJWT, jwtVerify } from 'jose';
-export type Role = 'super_admin' | 'receptionist' | 'doctor';
+export type Role = 'super_admin' | 'receptionist' | 'doctor' | 'nurse';
 export interface Session { uid: string; role: Role; clinicId: string | null; name: string; doctorId?: string | null; tv: number }
 
 const ISS = 'smartclinic', AUD = 'smartclinic-app';
@@ -19,4 +19,4 @@ export async function verifyToken(t?: string | null): Promise<Session | null> {
   if (!t) return null;
   try { return (await jwtVerify(t, key(), { algorithms: ['HS256'], issuer: ISS, audience: AUD })).payload as unknown as Session; } catch { return null; }
 }
-export const homeFor = (r: Role) => (r === 'super_admin' ? '/admin' : r === 'doctor' ? '/doctor' : '/app/overview');
+export const homeFor = (r: Role) => (r === 'super_admin' ? '/admin' : r === 'doctor' ? '/doctor' : r === 'nurse' ? '/nurse' : '/app/overview');

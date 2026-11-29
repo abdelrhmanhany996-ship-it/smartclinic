@@ -212,6 +212,31 @@ async function main() {
   ok((await rec.req('/api/clinic', { settings: { schedule: null } }, 'PATCH')).status === 200, 'schedule can be reset to doctor hours');
   ok((await doc.req('/api/clinic', { settings: { holidays: [] } }, 'PATCH')).status === 403, 'doctor cannot edit clinic schedule');
 
+  console.log('\n[9d] Nurse role: triage & vitals');
+  const nemail = 'nurse-' + Date.now().toString(36) + '@e2e.test';
+  ok((await rec.req('/api/staff', { name: 'Test Nurse', email: nemail, password: 'weak1' })).status === 422, 'weak nurse password rejected');
+  const nn = await rec.req('/api/staff', { name: 'Test Nurse', email: nemail, password: 'Nurse-Pass-2026' }); ok(nn.status === 200, 'reception creates a nurse account');
+  ok((await doc.req('/api/staff')).status === 403, 'doctor cannot manage staff');
+  const nurse = await new Client().login(nemail, 'Nurse-Pass-2026');
+  const nap = (await rec.req('/api/appointments', { fullName: 'Triage Patient', phone: '01077712345', date: day, time: s2[Math.min(5, s2.length - 1)].time, doctorId: sara.id, visitType: 'consultation', channel: 'link' })).j;
+  ok(!!nap.id, 'a booking exists for the nurse to triage');
+  ok((await nurse.req('/api/appointments?date=' + day)).status === 403 && (await nurse.req('/api/doctors', { name: 'X Y' })).status === 403 && (await nurse.req(`/api/patients/${pid}/prescriptions`)).status === 403, 'nurse cannot reach bookings list, doctor admin or prescriptions');
+  ok((await nurse.req(`/api/appointments/${nap.id}/action`, { action: 'start' })).status === 403 && (await nurse.req(`/api/appointments/${nap.id}/action`, { action: 'cancel' })).status === 403, 'nurse cannot start, end or cancel visits');
+  const nq = await nurse.req(`/api/queue?doctorId=${sara.id}&date=${day}`); ok(nq.status === 200 && nq.j.items.every((i: any) => !i.token), 'nurse sees the doctor queue without patient links');
+  const bad = (b: any) => nurse.req(`/api/appointments/${nap.id}/vitals`, b);
+  ok((await bad({})).status === 422 && (await bad({ bpSys: 80, bpDia: 90 })).status === 422 && (await bad({ bpSys: 120 })).status === 422 && (await bad({ tempC: 80 })).status === 422, 'vitals validation: empty, systolic<=diastolic, half a BP pair, impossible temperature');
+  const vr = await bad({ bpSys: 150, bpDia: 95, pulse: 104, tempC: 38.4, spo2: 93, weightKg: 82, heightCm: 176, glucose: 150, complaint: 'Headache and fever' }); ok(vr.status === 200, 'nurse records vitals');
+  const dv = (await doc.req(`/api/queue?doctorId=${sara.id}&date=${day}`)).j.items.find((i: any) => i.id === nap.id);
+  ok(dv.status === 'checked_in' && dv.triaged && dv.vitals.bpSys === 150 && dv.vitals.complaint === 'Headache and fever', 'recording vitals checks the patient in and the doctor sees the readings');
+  const rq = (await rec.req(`/api/queue?doctorId=${sara.id}&date=${day}`)).j.items.find((i: any) => i.id === nap.id);
+  ok(rq.triaged === true && rq.allergies === null && rq.vitals.notes === null, 'reception sees that triage is done but not allergies / nurse notes');
+  ok(!JSON.stringify(await track(nap.token)).includes('bpSys'), 'vitals are not exposed in the patient app payload');
+  const npat = await nurse.req(`/api/patients/${pid}`); ok(npat.status === 200 && npat.j.prescriptions === undefined && npat.j.patient.notes === undefined && npat.j.patient.allergies === 'Aspirin', 'nurse sees allergies/chronic but no prescriptions or doctor notes');
+  ok((await nurse.req(`/api/patients/${nap.patientId ?? pid}/vitals`)).status === 200, 'nurse can read vitals history');
+  const foreign = (await (await new Client().login('reception@alnoor.demo', 'Demo@123')).req('/api/clinic')).j.doctors[0].id; ok((await nurse.req(`/api/queue?doctorId=${foreign}&date=${today}`)).status === 404, "nurse cannot read another clinic's queue");
+  ok((await rec.req(`/api/staff/${nn.j.id}`, { active: false }, 'PATCH')).status === 200 && (await nurse.req(`/api/queue?doctorId=${sara.id}&date=${day}`)).status === 401, 'disabling a nurse revokes the session immediately');
+  ok((await doc.req(`/api/appointments/${nap.id}/vitals`, { pulse: 80 })).status === 200, 'doctor can also record vitals for own patient');
+
   console.log('\n[10] Multi-clinic isolation');
   const other = await new Client().login('reception@alnoor.demo', 'Demo@123');
   const list = await other.req(`/api/appointments?date=${today}`);

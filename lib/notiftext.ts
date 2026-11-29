@@ -17,6 +17,7 @@ export function notifText(kind: string, d: D, lang: Lang): { title: string; body
     case 'prescription': return ar ? { title: 'روشتة جديدة', body: `أرسل لك ${d.doctor ?? 'الطبيب'} روشتة جديدة. افتح "سجلي الطبي" للاطلاع عليها.` } : { title: 'New prescription', body: `${d.doctor ?? 'Your doctor'} sent you a new prescription. Open "My record" to view it.` };
     // staff
     case 'booked': return ar ? { title: 'حجز جديد', body: `${d.patient} — ${d.ticket} — ${t(d, lang)}` } : { title: 'New booking', body: `${d.patient} — ${d.ticket} — ${t(d, lang)}` };
+    case 'vitals_ready': return ar ? { title: 'العلامات الحيوية جاهزة', body: `${d.patient} (${d.ticket})` } : { title: 'Vitals ready', body: `${d.patient} (${d.ticket}) triaged` };
     case 'checked_in': return ar ? { title: 'وصل المريض', body: `${d.patient} (${d.ticket})` } : { title: 'Patient arrived', body: `${d.patient} (${d.ticket}) checked in` };
     case 'delay_alert': return ar ? { title: 'تأخير في الطابور', body: `${d.doctor}: التأخير الحالي ${d.delay} دقيقة` } : { title: 'Queue running late', body: `${d.doctor}: current delay is ${d.delay} min` };
     case 'staff_completed': return ar ? { title: 'انتهت الزيارة', body: `${d.patient} (${d.ticket})` } : { title: 'Visit completed', body: `${d.patient} (${d.ticket})` };

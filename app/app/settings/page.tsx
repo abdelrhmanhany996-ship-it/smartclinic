@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Building2, CalendarClock, ClipboardList, CreditCard, Palette, Plus, Stethoscope, Timer, Trash2 } from 'lucide-react';
+import { Building2, CalendarClock, ClipboardList, CreditCard, Palette, Plus, Stethoscope, Timer, Trash2, UserRoundCog } from 'lucide-react';
 import { PageHeader } from '@/components/shell';
 import { Button, Card, CardHeader, Field, Input, Modal, Select, Skeleton, cx } from '@/components/ui';
 import { usePrefs } from '@/components/providers';
@@ -9,7 +9,7 @@ import { useClinic } from '@/components/useClinic';
 import { DoctorScheduleForm } from '@/components/doctor-form';
 import { ago } from '@/lib/format';
 
-const TABS = [['clinic', 'st.clinic', Building2], ['schedule', 'st.schedule', CalendarClock], ['branding', 'st.branding', Palette], ['queue', 'st.queue', Timer], ['doctors', 'st.doctors', Stethoscope], ['audit', 'st.audit', ClipboardList], ['sub', 'st.subscription', CreditCard]] as const;
+const TABS = [['clinic', 'st.clinic', Building2], ['schedule', 'st.schedule', CalendarClock], ['branding', 'st.branding', Palette], ['queue', 'st.queue', Timer], ['doctors', 'st.doctors', Stethoscope], ['staff', 'st.staff', UserRoundCog], ['audit', 'st.audit', ClipboardList], ['sub', 'st.subscription', CreditCard]] as const;
 
 export default function Settings() {
   const { t, toast, locale } = usePrefs();
@@ -37,6 +37,10 @@ export default function Settings() {
     try { await api('/api/clinic', { method: 'PATCH', body: { settings: { schedule: f.sched, holidays: f.holidays } } }); toast(t('st.saved')); c.reload(); }
     catch (e: any) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
+  const staff = useLive<any[]>(tab === 'staff' ? '/api/staff' : null, null);
+  const [nn, setNn] = useState({ name: '', email: '', password: '' }); const [addN, setAddN] = useState(false);
+  const addNurse = async () => { try { await api('/api/staff', { body: nn }); setAddN(false); setNn({ name: '', email: '', password: '' }); staff.reload(); toast(t('common.saved')); } catch (e: any) { toast(e.message, 'err'); } };
+  const toggleNurse = async (u: any) => { try { await api(`/api/staff/${u.id}`, { method: 'PATCH', body: { active: !u.active } }); staff.reload(); } catch (e: any) { toast(e.message, 'err'); } };
   const audit = useLive<any[]>(tab === 'audit' ? '/api/audit' : null, null);
   const [edit, setEdit] = useState<any>(null); const [add, setAdd] = useState(false);
   const [nd, setNd] = useState({ name: '', specialty: '', avg: 15, email: '', password: '' });
@@ -103,6 +107,12 @@ export default function Settings() {
               <div className="divide-y divide-line">{c.data?.doctors.map((d) => <div key={d.id} className="flex items-center gap-4 px-5 py-4"><span className="grid size-11 place-items-center rounded-xl bg-primary-soft font-bold text-primary">{d.code}</span>
                 <div className="flex-1"><p className="font-semibold">{c.docName(d)} {!d.active && <span className="chip chip-skipped ms-2">{t('common.disabled')}</span>}</p><p className="text-xs text-muted">{c.docSpec(d)} · {d.avg_duration_min} {t('common.min')} · {d.work_start.slice(0, 5)}–{d.work_end.slice(0, 5)}</p></div>
                 <Button size="sm" variant="secondary" onClick={() => setEdit(d)}>{t('ad.edit')}</Button></div>)}</div></Card>}
+            {tab === 'staff' && <Card><CardHeader title={t('st.nurses')} sub={t('st.nurseHint')} right={<Button size="sm" icon={<Plus className="size-4" />} onClick={() => setAddN(true)}>{t('st.addNurse')}</Button>} />
+              <div className="divide-y divide-line/70">{!staff.data ? <Skeleton className="m-5 h-24" /> : staff.data.length === 0 ? <p className="p-6 text-center text-sm text-muted">{t('st.noNurses')}</p> : staff.data.map((u) => (
+                <div key={u.id} className="flex flex-wrap items-center gap-4 px-5 py-4"><span className="grid size-11 place-items-center rounded-full bg-primary-soft font-bold text-primary">{u.name[0]}</span>
+                  <div className="min-w-40 flex-1"><p className="font-semibold">{u.name}</p><p dir="ltr" className="text-start text-xs text-muted">{u.email}</p></div>
+                  <span className={`chip ${u.active ? 'chip-completed' : 'chip-cancelled'}`}>{u.active ? t('common.enabled') : t('common.disabled')}</span>
+                  <Button size="sm" variant="secondary" onClick={() => toggleNurse(u)}>{u.active ? t('st.disable') : t('st.enable')}</Button></div>))}</div></Card>}
             {tab === 'audit' && <Card><CardHeader title={t('st.audit')} /><div className="max-h-[560px] divide-y divide-line overflow-auto scroll-thin">{!audit.data ? <Skeleton className="m-5 h-32" /> : audit.data.map((l) => <div key={l.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5 text-sm"><code className="rounded bg-surface px-2 py-0.5 text-xs">{l.action}</code><span className="flex-1 text-muted">{l.user ?? '—'}</span><span className="text-xs text-muted">{ago(l.createdAt, locale)}</span></div>)}</div></Card>}
             {tab === 'sub' && <Card><CardHeader title={t('st.subscription')} /><div className="grid gap-4 p-5 sm:grid-cols-3">{c.data?.subscription ? <>
               <div><p className="text-xs text-muted">{t('st.plan')}</p><p className="text-xl font-bold capitalize">{c.data.subscription.plan}</p></div>
@@ -112,6 +122,11 @@ export default function Settings() {
         </div>
       </div>
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit ? c.docName(edit) : ''} wide>{edit && <DoctorScheduleForm doctor={edit} isAdmin onSaved={() => { setEdit(null); c.reload(); }} />}</Modal>
+      <Modal open={addN} onClose={() => setAddN(false)} title={t('st.addNurse')}><div className="space-y-4">
+        <Field label={t('common.name')}>{(id) => <Input id={id} value={nn.name} onChange={(e) => setNn({ ...nn, name: e.target.value })} />}</Field>
+        <Field label={t('common.email')}>{(id) => <Input id={id} type="email" dir="ltr" value={nn.email} onChange={(e) => setNn({ ...nn, email: e.target.value })} />}</Field>
+        <Field label={t('st.loginPw')} hint={t('pw.rule')}>{(id) => <Input id={id} type="password" autoComplete="new-password" dir="ltr" value={nn.password} onChange={(e) => setNn({ ...nn, password: e.target.value })} />}</Field>
+        <Button className="w-full" disabled={nn.name.length < 2 || !nn.email || nn.password.length < 10} onClick={addNurse}>{t('common.create')}</Button></div></Modal>
       <Modal open={add} onClose={() => setAdd(false)} title={t('st.addDoctor')}>
         <div className="space-y-4"><Field label={t('st.docName')}>{(id) => <Input id={id} value={nd.name} onChange={(e) => setNd({ ...nd, name: e.target.value })} />}</Field>
           <Field label={t('st.docSpec')}>{(id) => <Input id={id} value={nd.specialty} onChange={(e) => setNd({ ...nd, specialty: e.target.value })} />}</Field>

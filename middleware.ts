@@ -19,7 +19,7 @@ function csp(nonce: string) {
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const s = await verifyToken(req.cookies.get(COOKIE)?.value);
-  const area = pathname.startsWith('/admin') ? 'super_admin' : pathname.startsWith('/doctor') ? 'doctor' : pathname.startsWith('/app') ? 'receptionist' : null;
+  const area = pathname.startsWith('/admin') ? 'super_admin' : pathname.startsWith('/doctor') ? 'doctor' : pathname.startsWith('/nurse') ? 'nurse' : pathname.startsWith('/app') ? 'receptionist' : null;
   if (area) {
     if (!s) return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(pathname)}`, req.url));
     if (s.role !== area) return NextResponse.redirect(new URL(homeFor(s.role), req.url));

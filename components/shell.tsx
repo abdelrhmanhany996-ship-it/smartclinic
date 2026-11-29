@@ -2,7 +2,7 @@
 import { ReactNode, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, BarChart3, Building2, CalendarDays, CalendarPlus, CreditCard, LayoutGrid, LogOut, Menu, Settings, Stethoscope, Timer, Users, UsersRound, X, UserCog } from 'lucide-react';
+import { ClipboardPlus, Bell, BarChart3, Building2, CalendarDays, CalendarPlus, CreditCard, LayoutGrid, LogOut, Menu, Settings, Stethoscope, Timer, Users, UsersRound, X, UserCog } from 'lucide-react';
 import { Logo, PrefsToggles, cx } from './ui';
 import { InstallButton } from './install-button';
 import { ChangePasswordButton } from './change-password';
@@ -27,6 +27,10 @@ const NAV: Record<string, Item[]> = {
     { href: '/doctor/stats', key: 'nav.stats', icon: <BarChart3 /> },
     { href: '/doctor/schedule', key: 'nav.schedule', icon: <Settings /> },
   ],
+  nurse: [
+    { href: '/nurse', key: 'nav.triage', icon: <ClipboardPlus /> },
+    { href: '/nurse/patients', key: 'nav.patients', icon: <Users /> },
+  ],
   super_admin: [
     { href: '/admin', key: 'nav.platform', icon: <LayoutGrid /> },
     { href: '/admin/clinics', key: 'nav.clinics', icon: <Building2 /> },
@@ -35,15 +39,16 @@ const NAV: Record<string, Item[]> = {
   ],
 };
 
-export function Shell({ role, children }: { role: 'receptionist' | 'doctor' | 'super_admin'; children: ReactNode }) {
+export function Shell({ role, children }: { role: 'receptionist' | 'doctor' | 'nurse' | 'super_admin'; children: ReactNode }) {
   const { t, locale } = usePrefs();
   const path = usePathname(); const router = useRouter();
   const [open, setOpen] = useState(false);
   const me = useLive<{ user: { name: string }; clinic: { name: string; nameAr?: string; brandColor: string } | null }>('/api/auth/me', null);
-  const notes = useLive<{ unread: number }>(role === 'super_admin' ? null : '/api/notifications', role === 'super_admin' ? null : '/api/events');
+  const staffNotes = role === 'receptionist' || role === 'doctor';
+  const notes = useLive<{ unread: number }>(staffNotes ? '/api/notifications' : null, staffNotes ? '/api/events' : null);
   useEffect(() => setOpen(false), [path]);
   const items = NAV[role];
-  const active = (h: string) => (h === '/doctor' || h === '/admin' ? path === h : path.startsWith(h));
+  const active = (h: string) => (h === '/doctor' || h === '/admin' || h === '/nurse' ? path === h : path.startsWith(h));
   const out = async () => { await api('/api/auth/logout', { method: 'POST', body: {} }); router.push('/login'); };
 
   const nav = (

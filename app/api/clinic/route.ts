@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { route, RECEPTION, STAFF } from '@/lib/api';
+import { route, RECEPTION, ALL_STAFF } from '@/lib/api';
 import { audit, getClinic } from '@/lib/service';
 import { q } from '@/lib/db';
 import { clinicNow } from '@/lib/time';
 
-export const GET = route(STAFF, async ({ user }) => {
+export const GET = route(ALL_STAFF, async ({ user }) => {
   const c = await getClinic(user.clinicId!);
   const doctors = await q('select id,name,name_ar,specialty,specialty_ar,code,avg_duration_min,work_start,work_end,break_start,break_end,work_days,active from doctors where clinic_id=$1 order by code', [user.clinicId]);
   return { clinic: c, doctors, today: clinicNow(c.timezone).date, subscription: user.role === 'receptionist' ? await q('select plan,status,max_doctors,current_period_end from subscriptions where clinic_id=$1', [user.clinicId]).then((r) => r[0]) : undefined };

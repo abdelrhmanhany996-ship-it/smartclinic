@@ -91,3 +91,11 @@ Live: https://smartclinic-abdelrhman-se.vercel.app · Repo: abdelrhmanhany996-sh
 - Login with animated live-queue phone preview.
 - Overview: greeting hero + doctor "lanes" with day-progress bars. Live Queue: "Now serving" hero with timer ring. Doctor dashboard: current-patient hero with timer ring.
 - Patient app: brand-gradient ticket card, progress ring for patients ahead, ETA, 4-step progress.
+
+## 12. Nurse role + clinical doctor workspace
+- **Nurse role** (`/nurse`): triage board in four lanes (expected today → arrived, needs vitals → ready for doctor → with the doctor), allergy alerts on cards, "Arrived" (check-in) and **Record vitals** (blood pressure, pulse, temperature, SpO₂, respiratory rate, weight, height with automatic BMI, blood sugar, chief complaint with voice dictation, nurse notes). Out-of-range values are highlighted live. Saving also checks the patient in and refreshes the doctor's screen. Patients page with vitals history. Nurses cannot see or write prescriptions, cancel/start visits, or open booking/admin endpoints.
+- Reception creates / disables nurses (Settings → Staff); super admin can add nurses from Accounts. Disabling revokes the session immediately.
+- Migration `006`: `nurse` role and `vitals` table (RLS on). Demo nurse `nurse@nilecare.demo` with sample readings.
+- **Doctor workspace** redesigned as a clinical master-detail view: patient list (triage badges, abnormal vitals, allergy markers) + snapshot of the selected patient (timer ring while in consultation, allergy / chronic-condition alerts, vitals with flags and chief complaint, recent visits, last prescription, start/end, open record & prescribe, postpone, cancel).
+- Reception sees that triage was done, but not allergies or nurse notes; patients never see vitals in their app.
+- 139 end-to-end checks.

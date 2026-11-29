@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { route, STAFF } from '@/lib/api';
+import { route, STAFF, ALL_STAFF } from '@/lib/api';
 import { q, q1 } from '@/lib/db';
 import { audit, getClinic, HttpError } from '@/lib/service';
 import { normalizePhone } from '@/lib/messages';
 
-export const GET = route(STAFF, async ({ user, req }) => {
+export const GET = route(ALL_STAFF, async ({ user, req }) => {
   const s = req.nextUrl.searchParams.get('q');
   const p: any[] = [user.clinicId]; let f = '';
   if (s) { p.push(`%${s}%`); f = ' and (p.full_name ilike $2 or p.phone like $2)'; }

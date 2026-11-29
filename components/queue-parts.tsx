@@ -37,14 +37,14 @@ export const ACTION_ICON: Record<string, ReactNode> = {
   reschedule: <CalendarClock className="size-4" />, no_show: <UserX className="size-4" />, cancel: <XCircle className="size-4" />,
 };
 
-export function RowActions({ it, doctorId, run, busy, onShare, role = 'receptionist', labeled }: { it: QItem; doctorId: string; run: (id: string, a: string, x?: object) => Promise<boolean>; busy: string | null; onShare?: (id: string) => void; role?: string; labeled?: boolean }) {
+export function RowActions({ it, doctorId, run, busy, onShare, role = 'receptionist', labeled, hidePrimary }: { it: QItem; doctorId: string; run: (id: string, a: string, x?: object) => Promise<boolean>; busy: string | null; onShare?: (id: string) => void; role?: string; labeled?: boolean; hidePrimary?: boolean }) {
   const { t } = usePrefs();
   const [resched, setResched] = useState(false);
   const [sendId, setSendId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<null | { action: string; msg: string }>(null);
   const acts = role === 'doctor' ? actionsFor(it.status).filter((a) => ['start', 'end', 'reschedule', 'cancel', 'no_show'].includes(a)) : actionsFor(it.status);
-  const primary = acts.filter((a) => ['check_in', 'start', 'end', 'recall'].includes(a));
-  const more = acts.filter((a) => !primary.includes(a));
+  const primary = hidePrimary ? [] : acts.filter((a) => ['check_in', 'start', 'end', 'recall'].includes(a));
+  const more = acts.filter((a) => !['check_in', 'start', 'end', 'recall'].includes(a));
   const ask = (a: string) => {
     if (a === 'reschedule') return setResched(true);
     const msg = { cancel: 'q.cancelConfirm', no_show: 'q.noShowConfirm', skip: 'q.skipConfirm' }[a];

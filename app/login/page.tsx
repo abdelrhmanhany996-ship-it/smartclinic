@@ -9,6 +9,7 @@ import { api } from '@/lib/client';
 const DEMOS = [
   { label: 'Receptionist', email: 'reception@nilecare.demo', pw: 'Demo@123' },
   { label: 'Doctor', email: 'sara@nilecare.demo', pw: 'Demo@123' },
+  { label: 'Nurse', email: 'nurse@nilecare.demo', pw: 'Demo@123' },
 ];
 
 function Form() {

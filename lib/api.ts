@@ -49,3 +49,5 @@ export function route<P = Record<string, string>>(roles: Role[] | null, fn: (c: 
 }
 export const STAFF: Role[] = ['receptionist', 'doctor'];
 export const RECEPTION: Role[] = ['receptionist'];
+export const CLINICAL: Role[] = ['doctor', 'nurse'];
+export const ALL_STAFF: Role[] = ['receptionist', 'doctor', 'nurse'];

@@ -8,7 +8,7 @@ import { passwordProblem } from '@/lib/password';
 import { blocked, hit } from '@/lib/ratelimit';
 
 /** Change own password. Revokes every other session (token_version), keeps this one alive. */
-export const POST = route(['super_admin', 'receptionist', 'doctor'], async ({ user, req }) => {
+export const POST = route(['super_admin', 'receptionist', 'doctor', 'nurse'], async ({ user, req }) => {
   const b = z.object({ current: z.string().min(1).max(200), next: z.string().min(1).max(200) }).parse(await req.json());
   const key = `pw:${user.uid}`;
   if (await blocked(key, 5)) throw new HttpError(429, 'Too many attempts. Try again later.');

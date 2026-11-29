@@ -10,6 +10,7 @@ import { notifText } from './notiftext';
 import { confirmationMessage, normalizePhone, telegramUrl, whatsappUrl, Lang } from './messages';
 import type { Session } from './auth';
 import { patientRecord } from './records';
+import { latestVitals } from './vitals';
 
 export class HttpError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 const bad = (m: string, s = 400) => new HttpError(s, m);
@@ -88,12 +89,13 @@ export async function queueSnapshot(clinicId: string, doctorId: string, date: st
   const doc = await q1<any>('select * from doctors where id=$1 and clinic_id=$2', [doctorId, clinicId]);
   if (!doc) throw bad('Doctor not found', 404);
   const rows = await q<any>(
-    `select a.*, to_char(a.appt_time,'HH24:MI') t, p.full_name, p.phone from appointments a join patients p on p.id=a.patient_id
+    `select a.*, to_char(a.appt_time,'HH24:MI') t, p.full_name, p.phone, p.allergies, p.chronic_conditions from appointments a join patients p on p.id=a.patient_id
       where a.clinic_id=$1 and a.doctor_id=$2 and a.appt_date=$3 order by a.sort_key, a.ticket_seq`, [clinicId, doctorId, date]);
   const now = clinicNow(clinic.timezone);
   const avg = await effectiveAvg(doc, date);
   const vt = clinic.settings.visit_types;
   const items: QItem[] = rows.map((r) => ({ id: r.id, status: r.status, sortKey: r.sort_key, scheduledMin: toMin(r.t), durationMin: durationFor(avg, r.visit_type, vt), startedAtMs: r.started_at ? new Date(r.started_at).getTime() : null }));
+  const vit = await latestVitals(clinicId, rows.map((r) => r.id));
   const live = date === now.date;
   const est = live ? computeQueue(items, now.min, now.ms) : new Map();
   const list = rows.map((r) => {
@@ -103,7 +105,7 @@ export async function queueSnapshot(clinicId: string, doctorId: string, date: st
       id: r.id, ticket: r.ticket_code, patient: r.full_name, phone: r.phone, patientId: r.patient_id, time: r.t, status: r.status as Status,
       visitType: r.visit_type, reason: r.reason, channel: r.channel, token: r.token, checkedInAt: r.checked_in_at, startedAt: r.started_at, endedAt: r.ended_at,
       ahead: e?.ahead ?? null, estTime: live && LIVE.includes(r.status) ? fromMin(e?.estStartMin ?? scheduledMin) : null, estMin: live && LIVE.includes(r.status) ? (e?.estStartMin ?? scheduledMin) : null, delayMin: e?.delayMin ?? 0,
-      durationMin: durationFor(avg, r.visit_type, vt),
+      durationMin: durationFor(avg, r.visit_type, vt), vitals: vit.get(r.id) ?? null, triaged: vit.has(r.id), allergies: r.allergies ?? null, chronic: r.chronic_conditions ?? null,
     };
   });
   const delay = Math.max(0, ...list.map((l) => l.delayMin));
@@ -242,6 +244,7 @@ export async function doAction(s: Session, id: string, action: Action, p: { date
     `select a.*, to_char(a.appt_time,'HH24:MI') t, to_char(a.appt_date,'YYYY-MM-DD') d, pt.full_name from appointments a join patients pt on pt.id=a.patient_id where a.id=$1 and a.clinic_id=$2`, [id, clinicId]);
   if (!a) throw bad('Appointment not found', 404);
   if (s.role === 'doctor' && !['start', 'end', 'cancel', 'reschedule', 'no_show'].includes(action)) throw bad('Not allowed', 403);
+  if (s.role === 'nurse' && action !== 'check_in') throw bad('Not allowed', 403);
   if (s.role === 'doctor' && a.doctor_id !== s.doctorId) throw bad('Not your patient', 403);
   if (!TRANSITIONS[action]?.includes(a.status)) throw bad(`Cannot ${action.replace('_', ' ')} an appointment that is ${a.status.replace('_', ' ')}`, 409);
   const clinic = await getClinic(clinicId);
