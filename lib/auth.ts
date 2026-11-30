@@ -15,6 +15,13 @@ export async function setSessionCookie(s: Session) {
   });
 }
 /** Expire the session cookie. `__Host-` cookies are only accepted/removed when the Set-Cookie carries Secure + Path=/, so repeat the same attributes. */
+/** Revoke the current token server-side (its jti), then expire the cookie. */
+export async function revokeCurrentSession() {
+  const s = await getSession(); if (!s?.jti) return;
+  const { q } = await import('./db');
+  await q('insert into revoked_sessions(jti, expires_at) values($1, now() + interval \'13 hours\') on conflict do nothing', [s.jti]);
+  await q('delete from revoked_sessions where expires_at < now()');
+}
 export async function clearSession() {
   (await cookies()).set(COOKIE, '', { httpOnly: true, sameSite: 'lax', secure: COOKIE_SECURE, path: '/', maxAge: 0, expires: new Date(0) });
 }

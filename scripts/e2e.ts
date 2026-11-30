@@ -288,6 +288,8 @@ async function main() {
   const al = (await q('select count(*)::int n from audit_logs where clinic_id is not null'))[0].n; ok(al > 5, `audit log recorded actions (${al} entries)`);
 
   console.log('\n[12] Security hardening');
+  const lo = await new Client().login('nurse@nilecare.demo', 'Demo@123'); const stolen = lo.cookie; await lo.req('/api/auth/logout', {});
+  const thief = new Client(); thief.cookie = stolen; ok((await thief.req('/api/queue?doctorId=' + sara.id + '&date=' + today)).status === 401, 'logout revokes the token server-side (a copied cookie stops working)');
   const post = (path: string, headers: Record<string, string>, body: any = {}) => fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: rec.cookie, ...headers }, body: JSON.stringify(body) });
   ok((await post(`/api/appointments/${me}/action`, { Origin: 'https://evil.example' }, { action: 'cancel' })).status === 403, 'CSRF: cross-origin request with a valid cookie is blocked');
   ok((await post(`/api/appointments/${me}/action`, { 'Sec-Fetch-Site': 'cross-site' }, { action: 'cancel' })).status === 403, 'CSRF: Sec-Fetch-Site cross-site is blocked');

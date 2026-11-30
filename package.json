@@ -2,7 +2,7 @@
   "name": "smartclinic",
   "version": "1.0.0",
   "private": true,
-  "description": "SmartClinic — Less Waiting. Better Care.",
+  "description": "SmartClinic \u2014 Less Waiting. Better Care.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -14,7 +14,10 @@
     "typecheck": "tsc --noEmit",
     "desktop": "electron desktop/main.js",
     "desktop:build": "electron-builder --config desktop/electron-builder.yml --win",
-    "vercel-build": "tsx scripts/vercel-build.ts"
+    "vercel-build": "tsx scripts/vercel-build.ts",
+    "test:security": "tsx scripts/pentest.ts",
+    "test:ui": "tsx scripts/ui-smoke.ts",
+    "test:load": "tsx scripts/load.ts"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.0",
@@ -49,6 +52,7 @@
   "overrides": {
     "next": {
       "postcss": "^8.5.33"
-    }
+    },
+    "postcss": "^8.5.34"
   }
 }
