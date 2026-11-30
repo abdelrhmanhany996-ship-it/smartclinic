@@ -1,16 +1,18 @@
 import { z } from 'zod';
-import { route, STAFF, ALL_STAFF } from '@/lib/api';
+import { route, ALL_STAFF } from '@/lib/api';
 import { vitalsHistory } from '@/lib/vitals';
-import { q, q1 } from '@/lib/db';
-import { audit, getClinic, HttpError } from '@/lib/service';
+import { find, findOne, get, getMany, searchTokens, update } from '@/lib/db';
+import { audit, getClinic, HttpError, syncPatientCopies, afterChange } from '@/lib/service';
 import { listPrescriptions } from '@/lib/records';
 import { normalizePhone } from '@/lib/messages';
 
 export const GET = route<{ id: string }>(ALL_STAFF, async ({ user, params }) => {
-  const p = await q1<any>(`select id, full_name "fullName", phone, channel, notes, gender, to_char(birth_date,'YYYY-MM-DD') "birthDate", allergies, chronic_conditions chronic, blood_type "bloodType" from patients where id=$1 and clinic_id=$2`, [params.id, user.clinicId]);
-  if (!p) throw new HttpError(404, 'Patient not found');
-  const visits = await q(`select a.id, a.ticket_code ticket, a.status, a.visit_type "visitType", a.reason, a.doctor_id "doctorId", to_char(a.appt_date,'YYYY-MM-DD') date, to_char(a.appt_time,'HH24:MI') time, d.name doctor
-    from appointments a join doctors d on d.id=a.doctor_id where a.patient_id=$1 and a.clinic_id=$2 order by a.appt_date desc, a.appt_time desc limit 100`, [params.id, user.clinicId]);
+  const r = await get<any>('patients', params.id);
+  if (!r || r.clinic_id !== user.clinicId) throw new HttpError(404, 'Patient not found');
+  const p = { id: r.id, fullName: r.full_name, phone: r.phone, channel: r.channel, notes: r.notes ?? null, gender: r.gender ?? null, birthDate: r.birth_date ?? null, allergies: r.allergies ?? null, chronic: r.chronic_conditions ?? null, bloodType: r.blood_type ?? null };
+  const rows = (await find('appointments', { clinic_id: user.clinicId, patient_id: params.id })).sort((a, b) => (b.appt_date + b.appt_time).localeCompare(a.appt_date + a.appt_time)).slice(0, 100);
+  const docs = await getMany('doctors', rows.map((a) => a.doctor_id));
+  const visits = rows.map((a) => ({ id: a.id, ticket: a.ticket_code, status: a.status, visitType: a.visit_type, reason: a.reason ?? null, doctorId: a.doctor_id, date: a.appt_date, time: a.appt_time, doctor: (docs.get(a.doctor_id) as any)?.name ?? null }));
   // nurses: demographics, allergies/chronic conditions and vitals — no prescriptions
   if (user.role === 'nurse') return { patient: p, visits, vitals: await vitalsHistory(user.clinicId!, params.id) };
   // medical content is for doctors only; reception sees demographics + visits
@@ -22,24 +24,35 @@ export const PATCH = route<{ id: string }>(ALL_STAFF, async ({ user, req, params
   const b = z.object({ fullName: z.string().trim().min(2).max(80), phone: z.string().min(7).max(20), notes: z.string().max(2000).nullable(), channel: z.enum(['whatsapp', 'telegram', 'link']), birthDate: date.nullable(), gender: z.enum(['male', 'female']).nullable(),
     allergies: z.string().max(500).nullable(), chronic: z.string().max(500).nullable(), bloodType: z.string().max(5).nullable() }).partial().parse(await req.json());
   if (user.role === 'receptionist') { delete b.allergies; delete b.chronic; delete b.bloodType; }
+  const cur = await get<any>('patients', params.id);
+  if (!cur || cur.clinic_id !== user.clinicId) throw new HttpError(404, 'Patient not found');
+  const cc = (await getClinic(user.clinicId!)).settings.country_code;
   let phone: string | undefined;
   if (b.phone) {
-    const cc = (await getClinic(user.clinicId!)).settings.country_code;
     phone = normalizePhone(b.phone, cc); if (phone.length < 8) throw new HttpError(422, 'Invalid phone number');
-    const cur = await q1<any>('select phone from patients where id=$1 and clinic_id=$2', [params.id, user.clinicId]);
-    if (cur && normalizePhone(cur.phone, cc) === phone) phone = undefined; // same number written in another format → not a change
+    if (normalizePhone(cur.phone, cc) === phone) phone = undefined; // same number written in another format → not a change
     else {
-      const other = await q1<any>('select full_name from patients where clinic_id=$1 and phone=$2 and id<>$3', [user.clinicId, phone, params.id]);
-      if (other) throw new HttpError(409, `This phone number already belongs to another patient: ${other.full_name}`);
+      const other = await findOne('patients', { clinic_id: user.clinicId, phone });
+      if (other && other.id !== params.id) throw new HttpError(409, `This phone number already belongs to another patient: ${other.full_name}`);
     }
   }
-  const has = (k: string) => k in b;
-  const r = await q(`update patients set full_name=coalesce($3,full_name), phone=coalesce($4,phone), notes=case when $5 then $6 else notes end, channel=coalesce($7,channel),
-      birth_date=case when $8 then $9::date else birth_date end, gender=case when $10 then $11 else gender end,
-      allergies=case when $12 then $13 else allergies end, chronic_conditions=case when $14 then $15 else chronic_conditions end, blood_type=case when $16 then $17 else blood_type end
-      where id=$1 and clinic_id=$2 returning id`,
-    [params.id, user.clinicId, b.fullName, phone, has('notes'), b.notes ?? null, b.channel, has('birthDate'), b.birthDate ?? null, has('gender'), b.gender ?? null, has('allergies'), b.allergies ?? null, has('chronic'), b.chronic ?? null, has('bloodType'), b.bloodType ?? null]);
-  if (!r.length) throw new HttpError(404, 'Patient not found');
+  const data: Record<string, any> = {};
+  if (b.fullName) data.full_name = b.fullName;
+  if (phone) data.phone = phone;
+  if ('notes' in b) data.notes = b.notes ?? null;
+  if (b.channel) data.channel = b.channel;
+  if ('birthDate' in b) data.birth_date = b.birthDate ?? null;
+  if ('gender' in b) data.gender = b.gender ?? null;
+  if ('allergies' in b) data.allergies = b.allergies ?? null;
+  if ('chronic' in b) data.chronic_conditions = b.chronic ?? null;
+  if ('bloodType' in b) data.blood_type = b.bloodType ?? null;
+  data.search = searchTokens(data.full_name ?? cur.full_name, data.phone ?? cur.phone, cc);
+  await update('patients', params.id, data);
   await audit(user, 'patient.update', 'patient', params.id, { fields: Object.keys(b) });
+  if (data.full_name || data.phone || 'allergies' in data || 'chronic_conditions' in data) {
+    await syncPatientCopies(params.id);
+    const live = (await find('appointments', { patient_id: params.id })).filter((a) => ['booked', 'checked_in', 'in_consultation', 'skipped'].includes(a.status));
+    for (const d of new Set(live.map((a) => a.doctor_id))) await afterChange(user.clinicId!, d, live.filter((a) => a.doctor_id === d).map((a) => a.appt_date), 'patient_updated');
+  }
   return { ok: true };
 });

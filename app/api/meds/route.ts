@@ -1,6 +1,9 @@
 import { route } from '@/lib/api';
-import { q } from '@/lib/db';
+import { find } from '@/lib/db';
 /** The doctor's own most-used medicine names (autocomplete for the prescription pad). */
-export const GET = route(['doctor'], async ({ user }) => (await q<any>(
-  `select item->>'name' as name, count(*)::int n from prescriptions p, jsonb_array_elements(p.items) item
-    where p.clinic_id=$1 and p.doctor_id=$2 and coalesce(item->>'name','') <> '' group by 1 order by 2 desc, 1 limit 150`, [user.clinicId, user.doctorId])).map((r) => r.name));
+export const GET = route(['doctor'], async ({ user }) => {
+  const rx = await find('prescriptions', { clinic_id: user.clinicId, doctor_id: user.doctorId }, { order: ['created_at', 'desc'], limit: 400 });
+  const n = new Map<string, number>();
+  rx.forEach((p) => (p.items ?? []).forEach((i: any) => { const k = String(i?.name ?? '').trim(); if (k) n.set(k, (n.get(k) ?? 0) + 1); }));
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 150).map(([k]) => k);
+});

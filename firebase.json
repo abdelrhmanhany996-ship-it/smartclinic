@@ -1,0 +1,5 @@
+{
+  "firestore": { "database": "(default)", "location": "europe-west4", "rules": "firestore.rules", "indexes": "firestore.indexes.json" },
+  "apphosting": { "backendId": "smartclinical", "rootDir": "/", "ignore": ["node_modules", ".git", ".next", "desktop", "firebase-debug.log", ".env.local"] },
+  "emulators": { "firestore": { "host": "127.0.0.1", "port": 8085 } }
+}

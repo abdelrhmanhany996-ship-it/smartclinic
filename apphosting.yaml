@@ -1,34 +1,33 @@
-# Firebase App Hosting config (project: smartclinic-eg-2026)
-# Create the three secrets once:  firebase apphosting:secrets:set DATABASE_URL  (and AUTH_SECRET, VAPID_PRIVATE_KEY)
+# Firebase App Hosting (Cloud Run). Secrets live in Cloud Secret Manager:
+#   firebase apphosting:secrets:set authSecret      (32+ random chars)
+#   firebase apphosting:secrets:set vapidPrivateKey
+#   firebase apphosting:secrets:set adminEmail
+#   firebase apphosting:secrets:set adminPassword
 runConfig:
+  minInstances: 0
+  maxInstances: 2
+  concurrency: 80
   cpu: 1
   memoryMiB: 512
-  minInstances: 1        # keeps the LISTEN/NOTIFY realtime connection warm
-  maxInstances: 4
-  concurrency: 80
-
-scripts:
-  buildCommand: npm run vercel-build   # runs DB migrations (when DATABASE_URL is available) then next build
-
 env:
-  - variable: PGSSL
-    value: require
   - variable: APP_URL
-    value: https://smartclinic-eg-2026.web.app   # replace with your App Hosting URL / custom domain
-  - variable: VAPID_SUBJECT
-    value: mailto:admin@smartclinic.app
-  - variable: VAPID_PUBLIC_KEY
-    value: BF2Bhq1nhvU1JoFE_t6pIZYncOQoA6VJnYot6kWBaFTTLUqbKlxZMaxilyF181YQ5I48dH9v7FcbAfJY9tVsRz8
-  - variable: NEXT_PUBLIC_VAPID_PUBLIC_KEY
-    value: BF2Bhq1nhvU1JoFE_t6pIZYncOQoA6VJnYot6kWBaFTTLUqbKlxZMaxilyF181YQ5I48dH9v7FcbAfJY9tVsRz8
-    availability: [BUILD, RUNTIME]
-  - variable: SEED_DEMO
-    value: "1"
-    availability: [BUILD]
-  - variable: DATABASE_URL
-    secret: DATABASE_URL
-    availability: [BUILD, RUNTIME]
+    value: https://smartclinical--smartclinical-app.europe-west4.hosted.app
+  - variable: FIREBASE_PROJECT_ID
+    value: smartclinical-app
   - variable: AUTH_SECRET
-    secret: AUTH_SECRET
+    secret: authSecret
+  - variable: ADMIN_EMAIL
+    secret: adminEmail
+  - variable: ADMIN_NAME
+    value: SmartClinical Admin
+  - variable: ADMIN_PASSWORD
+    secret: adminPassword
+  - variable: VAPID_PUBLIC_KEY
+    value: BF2yBUaHjhLBKPGNua_Ey-e_29Ac1o10Yzo6j0d021H_zSgkNxtH111A-H_TGQhKq2mdv-nUiJDGB-d_5qhVD2c
+  - variable: NEXT_PUBLIC_VAPID_PUBLIC_KEY
+    value: BF2yBUaHjhLBKPGNua_Ey-e_29Ac1o10Yzo6j0d021H_zSgkNxtH111A-H_TGQhKq2mdv-nUiJDGB-d_5qhVD2c
+    availability: [BUILD, RUNTIME]
   - variable: VAPID_PRIVATE_KEY
-    secret: VAPID_PRIVATE_KEY
+    secret: vapidPrivateKey
+  - variable: VAPID_SUBJECT
+    value: mailto:admin@smartclinical.app

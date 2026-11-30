@@ -1,0 +1,10 @@
+rules_version = '2';
+// SmartClinic talks to Firestore only from its own server (Admin SDK, which bypasses these rules).
+// Browsers and any other client get nothing — the equivalent of the old "RLS on, no anon grants" lock-down.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

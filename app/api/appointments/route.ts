@@ -1,19 +1,21 @@
 import { z } from 'zod';
 import { route, ALL_STAFF } from '@/lib/api';
 import { HttpError, registerVisit } from '@/lib/service';
-import { q } from '@/lib/db';
+import { find, getMany, norm } from '@/lib/db';
 
 export const GET = route(ALL_STAFF, async ({ user, req }) => {
   const u = req.nextUrl.searchParams;
   const from = u.get('from') ?? u.get('date'), to = u.get('to') ?? from;
-  const p: any[] = [user.clinicId, from, to]; let f = '';
+  if (!from || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !to || !/^\d{4}-\d{2}-\d{2}$/.test(to)) throw new HttpError(400, 'Invalid date');
   const doctor = user.role === 'doctor' ? user.doctorId : u.get('doctorId');
-  if (doctor) { p.push(doctor); f += ` and a.doctor_id=$${p.length}`; }
-  if (u.get('status')) { p.push(u.get('status')); f += ` and a.status=$${p.length}`; }
-  if (u.get('q')) { p.push(`%${u.get('q')}%`); f += ` and (pt.full_name ilike $${p.length} or pt.phone like $${p.length} or a.ticket_code ilike $${p.length})`; }
-  const rows = await q<any>(`select a.id, a.ticket_code ticket, a.status, a.visit_type "visitType", to_char(a.appt_date,'YYYY-MM-DD') date, to_char(a.appt_time,'HH24:MI') time, a.doctor_id "doctorId", d.name doctor, d.code,
-      pt.full_name patient, pt.phone, pt.id "patientId", a.token, a.channel from appointments a join patients pt on pt.id=a.patient_id join doctors d on d.id=a.doctor_id
-      where a.clinic_id=$1 and a.appt_date between $2 and $3${f} order by a.appt_date, a.appt_time, a.ticket_seq limit 500`, p);
+  let all = await find('appointments', { clinic_id: user.clinicId }, { range: ['appt_date', from, to] });
+  if (doctor) all = all.filter((a) => a.doctor_id === doctor);
+  if (u.get('status')) all = all.filter((a) => a.status === u.get('status'));
+  const qs = u.get('q'); if (qs) { const n = norm(qs); all = all.filter((a) => norm(a.p_name ?? '').includes(n) || String(a.p_phone).includes(qs) || norm(a.ticket_code).includes(n)); }
+  all.sort((a, b) => (a.appt_date + a.appt_time).localeCompare(b.appt_date + b.appt_time) || a.ticket_seq - b.ticket_seq);
+  const docs = await getMany('doctors', all.map((a) => a.doctor_id));
+  const rows = all.slice(0, 500).map((a) => { const d: any = docs.get(a.doctor_id) ?? {}; return { id: a.id, ticket: a.ticket_code, status: a.status, visitType: a.visit_type, date: a.appt_date, time: a.appt_time, doctorId: a.doctor_id, doctor: d.name ?? null, code: d.code ?? null,
+    patient: a.p_name, phone: a.p_phone, patientId: a.patient_id, token: a.token, channel: a.channel }; });
   return user.role !== 'receptionist' ? rows.map((r: any) => ({ ...r, token: '' })) : rows;
 });
 export const POST = route(ALL_STAFF, async ({ user, req }) => {

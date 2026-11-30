@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import { route, RECEPTION, ALL_STAFF } from '@/lib/api';
-import { audit, getClinic } from '@/lib/service';
-import { q } from '@/lib/db';
+import { audit, forgetClinic, getClinic, HttpError } from '@/lib/service';
+import { find, get, update } from '@/lib/db';
 import { clinicNow } from '@/lib/time';
 
 export const GET = route(ALL_STAFF, async ({ user }) => {
   const c = await getClinic(user.clinicId!);
-  const doctors = await q('select id,name,name_ar,specialty,specialty_ar,code,avg_duration_min,work_start,work_end,break_start,break_end,work_days,active from doctors where clinic_id=$1 order by code', [user.clinicId]);
-  return { clinic: c, doctors, today: clinicNow(c.timezone).date, subscription: user.role === 'receptionist' ? await q('select plan,status,max_doctors,current_period_end from subscriptions where clinic_id=$1', [user.clinicId]).then((r) => r[0]) : undefined };
+  const doctors = (await find('doctors', { clinic_id: user.clinicId })).sort((a, b) => String(a.code).localeCompare(String(b.code)))
+    .map((d) => ({ id: d.id, name: d.name, name_ar: d.name_ar ?? null, specialty: d.specialty ?? null, specialty_ar: d.specialty_ar ?? null, code: d.code, avg_duration_min: d.avg_duration_min, work_start: d.work_start, work_end: d.work_end, break_start: d.break_start ?? null, break_end: d.break_end ?? null, work_days: d.work_days, active: d.active }));
+  const sub = user.role === 'receptionist' ? await get<any>('subscriptions', user.clinicId) : null;
+  return { clinic: c, doctors, today: clinicNow(c.timezone).date, subscription: sub ? { plan: sub.plan, status: sub.status, max_doctors: sub.max_doctors, current_period_end: sub.current_period_end } : undefined };
 });
 const hhmm = z.string().regex(/^\d{2}:\d{2}$/);
 const schema = z.object({
@@ -23,11 +25,13 @@ const schema = z.object({
 }).partial();
 export const PATCH = route(RECEPTION, async ({ user, req }) => {
   const b = schema.parse(await req.json());
-  if (b.settings?.schedule && b.settings.schedule.some((d) => d.open && d.from >= d.to)) throw new (await import('@/lib/service')).HttpError(422, 'Opening time must be before closing time');
-  const cur = await getClinic(user.clinicId!);
-  try { if (b.timezone) new Intl.DateTimeFormat('en', { timeZone: b.timezone }); } catch { throw new (await import('@/lib/service')).HttpError(422, 'Invalid timezone'); }
-  await q(`update clinics set name=coalesce($2,name), name_ar=coalesce($3,name_ar), tagline=coalesce($4,tagline), address=coalesce($5,address), phone=coalesce($6,phone), email=coalesce($7,email), brand_color=coalesce($8,brand_color), timezone=coalesce($9,timezone), settings=$10 where id=$1`,
-    [user.clinicId, b.name, b.nameAr, b.tagline, b.address, b.phone, b.email, b.brandColor, b.timezone, { ...cur.settings, ...(b.settings ?? {}) }]);
+  if (b.settings?.schedule && b.settings.schedule.some((d) => d.open && d.from >= d.to)) throw new HttpError(422, 'Opening time must be before closing time');
+  try { if (b.timezone) new Intl.DateTimeFormat('en', { timeZone: b.timezone }); } catch { throw new HttpError(422, 'Invalid timezone'); }
+  const cur = await get<any>('clinics', user.clinicId);
+  const data: Record<string, any> = { settings: { ...(cur?.settings ?? {}), ...(b.settings ?? {}) } };
+  const map: Record<string, string> = { name: 'name', nameAr: 'name_ar', tagline: 'tagline', address: 'address', phone: 'phone', email: 'email', brandColor: 'brand_color', timezone: 'timezone' };
+  for (const [k, f] of Object.entries(map)) { const v = (b as any)[k]; if (v !== undefined && v !== null) data[f] = v; }
+  await update('clinics', user.clinicId!, data); forgetClinic(user.clinicId!);
   await audit(user, 'clinic.update', 'clinic', user.clinicId, { fields: Object.keys(b) });
   return { ok: true };
 });

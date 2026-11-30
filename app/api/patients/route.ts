@@ -1,17 +1,20 @@
 import { z } from 'zod';
-import { route, STAFF, ALL_STAFF } from '@/lib/api';
-import { q, q1 } from '@/lib/db';
+import { route, ALL_STAFF } from '@/lib/api';
+import { find, findOne, insert, norm, searchKey, searchTokens } from '@/lib/db';
 import { audit, getClinic, HttpError } from '@/lib/service';
 import { normalizePhone } from '@/lib/messages';
 
 export const GET = route(ALL_STAFF, async ({ user, req }) => {
-  const s = req.nextUrl.searchParams.get('q');
-  const p: any[] = [user.clinicId]; let f = '';
-  if (s) { p.push(`%${s}%`); f = ' and (p.full_name ilike $2 or p.phone like $2)'; }
-  return q(`select p.id, p.full_name "fullName", p.phone, p.channel, p.gender, to_char(p.birth_date,'YYYY-MM-DD') "birthDate", p.allergies, p.created_at "createdAt", count(a.id)::int visits,
-      count(a.id) filter (where a.status='completed')::int completed, count(a.id) filter (where a.status='no_show')::int "noShows",
-      max(a.appt_date)::text "lastVisit" from patients p left join appointments a on a.patient_id=p.id where p.clinic_id=$1${f}
-      group by p.id order by p.full_name limit 300`, p);
+  const s = (req.nextUrl.searchParams.get('q') ?? '').trim().slice(0, 80);
+  let rows: any[];
+  if (s) {
+    const key = searchKey(s);
+    rows = key ? await find('patients', { clinic_id: user.clinicId }, { contains: ['search', key], limit: 300 }) : [];
+    const words = norm(s).split(/\s+/).filter(Boolean); const digits = s.replace(/\D/g, '');
+    rows = rows.filter((p) => (digits.length >= 3 && /^[\d+\s-]+$/.test(s)) || words.every((w) => norm(p.full_name).includes(w)));
+  } else rows = await find('patients', { clinic_id: user.clinicId }, { order: ['full_name', 'asc'], limit: 300 });
+  return rows.sort((a, b) => String(a.full_name).localeCompare(String(b.full_name))).map((p) => ({ id: p.id, fullName: p.full_name, phone: p.phone, channel: p.channel, gender: p.gender ?? null, birthDate: p.birth_date ?? null,
+    allergies: p.allergies ?? null, createdAt: p.created_at, visits: p.visits ?? 0, completed: p.completed ?? 0, noShows: p.no_shows ?? 0, lastVisit: p.last_visit ?? null }));
 });
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -21,12 +24,13 @@ const patientSchema = z.object({
 });
 export const POST = route(ALL_STAFF, async ({ user, req }) => {
   const b = patientSchema.parse(await req.json());
+  if (user.role === 'receptionist') { b.allergies = b.chronic = b.bloodType = null; }
   const clinic = await getClinic(user.clinicId!);
   const phone = normalizePhone(b.phone, clinic.settings.country_code);
   if (phone.length < 8 || phone.length > 15) throw new HttpError(422, 'Invalid phone number');
-  if (await q1('select 1 from patients where clinic_id=$1 and phone=$2', [user.clinicId, phone])) throw new HttpError(409, 'A patient with this phone number already exists');
-  const r = await q1<any>(`insert into patients(clinic_id,full_name,phone,channel,birth_date,gender,allergies,chronic_conditions,blood_type,notes) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
-    [user.clinicId, b.fullName, phone, b.channel, b.birthDate || null, b.gender || null, b.allergies || null, b.chronic || null, b.bloodType || null, b.notes || null]);
-  await audit(user, 'patient.create', 'patient', r.id);
-  return { id: r.id };
+  if (await findOne('patients', { clinic_id: user.clinicId, phone })) throw new HttpError(409, 'A patient with this phone number already exists');
+  const id = await insert('patients', { clinic_id: user.clinicId, full_name: b.fullName, phone, channel: b.channel, birth_date: b.birthDate || null, gender: b.gender || null, allergies: b.allergies || null,
+    chronic_conditions: b.chronic || null, blood_type: b.bloodType || null, notes: b.notes || null, search: searchTokens(b.fullName, phone, clinic.settings.country_code), visits: 0, completed: 0, no_shows: 0, last_visit: null });
+  await audit(user, 'patient.create', 'patient', id);
+  return { id };
 });

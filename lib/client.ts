@@ -34,7 +34,7 @@ export function useLive<T>(path: string | null, sse: string | null, opts: { poll
       es.addEventListener('ready', () => { setConnected(true); load(); });
       es.addEventListener('refresh', () => { load(); setTick((x) => x + 1); });
       es.onerror = () => {
-        if (es && es.readyState === EventSource.CLOSED && !closed) { setConnected(true); pollMs = 5000; startPoll(); } // no realtime stream on this host → poll every 5s
+        if (es && es.readyState === EventSource.CLOSED && !closed) { setConnected(true); pollMs = 12000; startPoll(); } // no realtime stream on this host → poll every 12s (keeps Firestore reads inside the free quota)
         else setConnected(false);
       };
     };

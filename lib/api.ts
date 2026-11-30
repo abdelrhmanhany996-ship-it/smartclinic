@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ZodError } from 'zod';
-import { getSession, Role, Session } from './auth';
+import { getSession, liveAccount, Role, Session } from './auth';
 import { HttpError } from './service';
-import { q1 } from './db';
 
 /** Same-origin check for state-changing requests (CSRF defence in depth on top of SameSite=Lax). */
 export function assertSameOrigin(req: Request) {
@@ -32,7 +31,7 @@ export function route<P = Record<string, string>>(roles: Role[] | null, fn: (c: 
         if (!roles.includes(user.role)) throw new HttpError(403, 'Forbidden');
         if (user.role !== 'super_admin' && !user.clinicId) throw new HttpError(403, 'No clinic');
         // The cookie is only a claim: re-check against the database on every request (revocation, role/clinic changes, suspension)
-        const live = await q1<any>(`select u.active, u.role, u.clinic_id, u.token_version, c.status, exists(select 1 from revoked_sessions r where r.jti=$2) revoked from users u left join clinics c on c.id=u.clinic_id where u.id=$1`, [user.uid, user.jti ?? null]);
+        const live = await liveAccount(user.uid, user.jti ?? null);
         if (!live?.active || live.revoked || !user.jti || live.status === 'suspended' || live.token_version !== user.tv || live.role !== user.role || (live.clinic_id ?? null) !== (user.clinicId ?? null)) throw new HttpError(401, 'Session expired');
       }
       const out = await fn({ user: user as Session, req, params: await params });
@@ -41,10 +40,10 @@ export function route<P = Record<string, string>>(roles: Role[] | null, fn: (c: 
     } catch (e: any) {
       if (e instanceof ZodError) return NextResponse.json({ error: (e.issues[0]?.path.join('.') || 'input') + ': ' + e.issues[0]?.message }, { status: 422, headers: noStore });
       if (e instanceof HttpError) return NextResponse.json({ error: e.message }, { status: e.status, headers: noStore });
-      if (e?.code === '23505') return NextResponse.json({ error: 'Already exists' }, { status: 409, headers: noStore });
       // Malformed input must never surface as a 500 (or leak database details): bad JSON, and Postgres data-exception class 22 (bad uuid/date/number) or a dangling reference.
       if (e instanceof SyntaxError) return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400, headers: noStore });
-      if (typeof e?.code === 'string' && (e.code.startsWith('22') || e.code === '23503' || e.code === '23502' || e.code === '23514')) return NextResponse.json({ error: 'Invalid input' }, { status: 400, headers: noStore });
+      if (e?.code === 6 || e?.code === 'already-exists') return NextResponse.json({ error: 'Already exists' }, { status: 409, headers: noStore });
+      if (e?.code === 3 || e?.code === 5 || e?.code === 'invalid-argument' || e?.code === 'not-found') return NextResponse.json({ error: 'Invalid input' }, { status: 400, headers: noStore });
       console.error(e);
       return NextResponse.json({ error: 'Server error' }, { status: 500, headers: noStore });
     }

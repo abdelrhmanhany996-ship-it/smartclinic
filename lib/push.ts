@@ -1,5 +1,5 @@
 import webpush from 'web-push';
-import { q } from './db';
+import { find, remove } from './db';
 
 let ready: boolean | null = null;
 
@@ -19,10 +19,10 @@ function init() {
 }
 export async function pushToAppointment(appointmentId: string, payload: { title: string; body: string; url: string; tag?: string }) {
   if (!init()) return;
-  const subs = await q('select * from push_subscriptions where appointment_id=$1', [appointmentId]);
+  const subs = await find('push_subscriptions', { appointment_id: appointmentId });
   await Promise.all(subs.map(async (s) => {
-    if (!isAllowedPushEndpoint(s.endpoint)) { await q('delete from push_subscriptions where id=$1', [s.id]); return; }
+    if (!isAllowedPushEndpoint(s.endpoint)) { await remove('push_subscriptions', s.id); return; }
     try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { timeout: 5000, TTL: 3600 }); }
-    catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await q('delete from push_subscriptions where id=$1', [s.id]); }
+    catch (e: any) { if (e?.statusCode === 404 || e?.statusCode === 410) await remove('push_subscriptions', s.id); }
   }));
 }

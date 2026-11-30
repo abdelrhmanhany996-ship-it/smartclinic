@@ -1,11 +1,8 @@
-// Runs on Vercel before `next build`: applies migrations (and optional demo seed) when DATABASE_URL is set.
+// Build step on any host: creates the super admin (and optional demo data) in Firestore when credentials are available, then builds Next.
 import { execSync } from 'child_process';
 const run = (c: string) => execSync(c, { stdio: 'inherit' });
-const { DATABASE_POOL_URL: _pool, ...dbEnv } = process.env; // migrations/seeds use the direct/session URL, never the transaction pooler
-const runDb = (c: string) => execSync(c, { stdio: 'inherit', env: dbEnv });
-if (process.env.DATABASE_URL) {
-  runDb('npx tsx scripts/migrate.ts');
-  runDb('npx tsx scripts/create-admin.ts');
-  if (process.env.SEED_DEMO === '1') { runDb('npx tsx scripts/seed.ts'); runDb('npx tsx scripts/seed-records.ts'); }
-} else console.warn('⚠ DATABASE_URL not set — skipping migrations. Add it in Vercel → Settings → Environment Variables and redeploy.');
+if (process.env.FIREBASE_SERVICE_ACCOUNT || process.env.FIRESTORE_EMULATOR_HOST || process.env.K_SERVICE || process.env.FIREBASE_CONFIG) {
+  try { run('npx tsx scripts/create-admin.ts'); if (process.env.SEED_DEMO === '1') { run('npx tsx scripts/seed.ts'); run('npx tsx scripts/seed-records.ts'); } }
+  catch (e) { console.warn('⚠ Firestore setup step failed (build continues):', (e as Error).message); }
+}
 run('npx next build');

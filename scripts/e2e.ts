@@ -4,7 +4,8 @@
  *   BASE_URL=http://localhost:3000 npm run test:e2e
  */
 import './env';
-import { q, pool } from '../lib/db';
+import { count, findOne } from '../lib/db';
+import fs from 'fs';
 import { applyVoiceCommands, joinText, parseMedicine } from '../lib/voice';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
@@ -117,7 +118,7 @@ async function main() {
     const t = await track(token); if (t.queue.ahead <= 1) break;
     qs = await queue(); const c = qs.items.find((x: any) => x.status === 'in_consultation'); if (c) await doc.req(`/api/appointments/${c.id}/action`, { action: 'end' });
     qs = await queue(); const n = qs.items.filter((x: any) => ['booked', 'checked_in'].includes(x.status)).sort((a: any, b: any) => a.ahead - b.ahead)[0];
-    if (n.id === (await q('select id from appointments where token=$1', [token]))[0].id) break;
+    if (n.id === (await findOne('appointments', { token }))!.id) break;
     await rec.req(`/api/appointments/${n.id}/action`, { action: 'start' });
   }
   const v3 = await track(token);
@@ -159,7 +160,7 @@ async function main() {
 
   console.log('\n[8] Your turn → complete');
   qs = await queue(); const c2 = qs.items.find((x: any) => x.status === 'in_consultation'); if (c2) await doc.req(`/api/appointments/${c2.id}/action`, { action: 'end' });
-  const me = (await q('select id from appointments where token=$1', [token]))[0].id;
+  const me = (await findOne('appointments', { token }))!.id;
   ok((await doc.req(`/api/appointments/${me}/action`, { action: 'start' })).status === 200, 'doctor starts consultation for test patient');
   await sleep(300);
   const v4 = await track(token);
@@ -285,7 +286,7 @@ async function main() {
   await adm.req(`/api/admin/clinics/${nc.j.id}`, { status: 'suspended' }, 'PATCH');
   ok((await newRec.req('/api/clinic')).status === 401, 'suspended clinic loses access immediately');
   ok((await new Client().req('/api/auth/login', { email: slug + '@e2e.test', password: 'Passw0rd!x' })).status === 401, 'suspended clinic cannot log in');
-  const al = (await q('select count(*)::int n from audit_logs where clinic_id is not null'))[0].n; ok(al > 5, `audit log recorded actions (${al} entries)`);
+  const al = (await count('audit_logs')) - (await count('audit_logs', { clinic_id: null })); ok(al > 5, `audit log recorded actions (${al} entries)`);
 
   console.log('\n[12] Security hardening');
   const lo = await new Client().login('nurse@nilecare.demo', 'Demo@123'); const stolen = lo.cookie; await lo.req('/api/auth/logout', {});
@@ -329,10 +330,10 @@ async function main() {
   // clinic deletion needs the slug
   ok((await adm.req(`/api/admin/clinics/${sc.j.id}`, { confirm: 'wrong' }, 'DELETE')).status === 422, 'deleting a clinic requires typing its slug');
   ok((await adm.req(`/api/admin/clinics/${sc.j.id}`, { confirm: sslug }, 'DELETE')).status === 200 && (await A.req('/api/clinic')).status === 401, 'clinic deleted with all its data; its users lose access');
-  ok((await q(`select count(*)::int n from pg_tables where schemaname='public' and not rowsecurity`))[0].n === 0, 'database: row level security is enabled on every table (Supabase Data API locked)');
+  ok(/allow read, write: if false/.test(fs.readFileSync('firestore.rules', 'utf8')) && !/if true/.test(fs.readFileSync('firestore.rules', 'utf8')), 'database: Firestore security rules deny every client (server-only access)');
 
   await rec.req('/api/clinic', { timezone: 'Africa/Cairo' }, 'PATCH');
   console.log(`\n${fail ? '✗' : '✓'} ${pass} passed, ${fail} failed`);
-  await pool.end(); process.exit(fail ? 1 : 0);
+  process.exit(fail ? 1 : 0);
 }
-main().catch(async (e) => { console.error(e); await pool.end(); process.exit(1); });
+main().catch(async (e) => { console.error(e); process.exit(1); });

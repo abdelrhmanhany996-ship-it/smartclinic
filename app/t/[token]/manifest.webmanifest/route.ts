@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { q1 } from '@/lib/db';
+import { findOne, get } from '@/lib/db';
 export const dynamic = 'force-dynamic';
 export async function GET(_: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const c = /^[A-Za-z0-9_-]{16,64}$/.test(token) ? await q1<any>('select c.name, c.brand_color from appointments a join clinics c on c.id=a.clinic_id where a.token=$1', [token]) : null;
+  const c = /^[A-Za-z0-9_-]{16,64}$/.test(token) ? await findOne('appointments', { token }).then((a) => (a ? get<any>('clinics', a.clinic_id) : null)) : null;
   return NextResponse.json({
     name: c ? `${c.name} — SmartClinic` : 'SmartClinic', short_name: c ? c.name.slice(0, 12) : 'SmartClinic',
     description: 'Track your clinic queue live', id: `/t/${token}`, start_url: `/t/${token}`, scope: `/t/${token}`, display: 'standalone', orientation: 'portrait',

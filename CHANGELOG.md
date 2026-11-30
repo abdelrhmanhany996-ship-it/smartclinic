@@ -128,3 +128,12 @@ Replaced the gradient/glow look with a flat, professional system: ink-navy sideb
 - Fixed from the audit: malformed JSON / invalid ids / invalid dates returned HTTP 500 → now clean 400 without database details; **logout now revokes the token server-side** (a copied cookie stops working — `revoked_sessions`, migration 008); PostCSS advisory (bundled in Next.js) patched via `overrides` → `npm audit`: 0 vulnerabilities.
 - **UI test** `npm run test:ui`: every screen for every role in Arabic/English, light/dark, desktop/phone (82 page views, 429 checks: no console errors, no 5xx, no horizontal overflow, sign-out works).
 - **Load test** `npm run test:load`: 60 concurrent users → 351 req/s, p95 377 ms, 0 errors.
+
+## 17. Supabase removed → Firebase (Firestore)
+- Database moved from PostgreSQL/Supabase to **Cloud Firestore** (project `smartclinical-app`, europe-west4, free tier). All SQL replaced by a small Firestore layer (`lib/db.ts`); API contracts unchanged, so the UI is unchanged.
+- Patient display fields and the latest vitals are copied onto appointments (one read per queue row); patients carry search tokens (Arabic-normalised name prefixes + phone digits) and visit counters.
+- Ticket numbers and slot capacity are reserved inside Firestore transactions (`ticket_counters`) → no double booking under concurrency.
+- Realtime: every change bumps `live/{clinicId}`; SSE streams watch it with `onSnapshot` (works across instances). Day queues are cached per instance until that counter moves; the live account check is cached 10 s per instance.
+- Security: `firestore.rules` deny every client (server-only Admin SDK); composite indexes in `firestore.indexes.json`; logout revocation, rate limits and push subscriptions moved to Firestore.
+- Hosting target: **Firebase App Hosting** (`apphosting.yaml`, secrets in Secret Manager; needs the Blaze plan). First login creates the platform owner from the `adminEmail`/`adminPassword` secrets.
+- Local dev/tests use the Firestore emulator. Results on Firestore: e2e 162/162, security 231/231, UI 429/429, load 0 errors.

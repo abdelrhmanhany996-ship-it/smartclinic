@@ -6,5 +6,5 @@ export async function GET(req: NextRequest) {
   const s = await getSession();
   if (!s?.clinicId) return new Response('Unauthorized', { status: 401 });
   const clinicId = s.clinicId;
-  return sseResponse(req, (e) => e.clinicId === clinicId);
+  return sseResponse(req, clinicId);
 }

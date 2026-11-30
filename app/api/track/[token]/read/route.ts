@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { q } from '@/lib/db';
+import { db, findOne } from '@/lib/db';
 import { assertSameOrigin } from '@/lib/api';
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   try { assertSameOrigin(req); } catch { return NextResponse.json({ error: 'Cross-site request blocked' }, { status: 403 }); }
   const { token } = await params;
-  if (/^[A-Za-z0-9_-]{16,64}$/.test(token)) await q(`update notifications set read_at=now() where read_at is null and appointment_id=(select id from appointments where token=$1)`, [token]);
+  const a = /^[A-Za-z0-9_-]{16,64}$/.test(token) ? await findOne('appointments', { token }) : null;
+  if (a) { const s = await db.collection('notifications').where('appointment_id', '==', a.id).where('read_at', '==', null).limit(100).get(); if (!s.empty) { const b = db.batch(); const now = new Date().toISOString(); s.docs.forEach((d) => b.update(d.ref, { read_at: now })); await b.commit(); } }
   return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
 }
