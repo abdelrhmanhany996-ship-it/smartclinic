@@ -130,7 +130,7 @@ Replaced the gradient/glow look with a flat, professional system: ink-navy sideb
 - **Load test** `npm run test:load`: 60 concurrent users → 351 req/s, p95 377 ms, 0 errors.
 
 ## 17. Supabase removed → Firebase (Firestore)
-- Database moved from PostgreSQL/Supabase to **Cloud Firestore** (project `smartclinical-app`, europe-west4, free tier). All SQL replaced by a small Firestore layer (`lib/db.ts`); API contracts unchanged, so the UI is unchanged.
+- Database moved from PostgreSQL/Supabase to **Cloud Firestore** (project `smart-clinical`, europe-west4, free tier). All SQL replaced by a small Firestore layer (`lib/db.ts`); API contracts unchanged, so the UI is unchanged.
 - Patient display fields and the latest vitals are copied onto appointments (one read per queue row); patients carry search tokens (Arabic-normalised name prefixes + phone digits) and visit counters.
 - Ticket numbers and slot capacity are reserved inside Firestore transactions (`ticket_counters`) → no double booking under concurrency.
 - Realtime: every change bumps `live/{clinicId}`; SSE streams watch it with `onSnapshot` (works across instances). Day queues are cached per instance until that counter moves; the live account check is cached 10 s per instance.

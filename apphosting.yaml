@@ -11,9 +11,9 @@ runConfig:
   memoryMiB: 512
 env:
   - variable: APP_URL
-    value: https://smartclinical--smartclinical-app.europe-west4.hosted.app
+    value: https://smartclinical--smart-clinical.europe-west4.hosted.app
   - variable: FIREBASE_PROJECT_ID
-    value: smartclinical-app
+    value: smart-clinical
   - variable: AUTH_SECRET
     secret: authSecret
   - variable: ADMIN_EMAIL

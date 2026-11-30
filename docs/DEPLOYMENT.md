@@ -2,7 +2,7 @@
 
 SmartClinic runs on **Firebase App Hosting** (Next.js on Cloud Run) with **Cloud Firestore** as the database.
 
-## One-time setup (project `smartclinical-app`)
+## One-time setup (project `smart-clinical`)
 1. Firebase console → project → **Upgrade to Blaze** (required by App Hosting; a few clinics stay inside the free quota).
 2. Firestore (europe-west4) with rules + indexes: `firebase deploy --only firestore`.
 3. Secrets (Cloud Secret Manager):
