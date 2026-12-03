@@ -43,7 +43,7 @@ export const PATCH = route<{ id: string }>(ALL_STAFF, async ({ user, req, params
   if (b.channel) data.channel = b.channel;
   if ('birthDate' in b) data.birth_date = b.birthDate ?? null;
   if ('gender' in b) data.gender = b.gender ?? null;
-  if ('allergies' in b) data.allergies = b.allergies ?? null;
+  if ('allergies' in b) { data.allergies = b.allergies ?? null; data.has_allergies = !!b.allergies; }
   if ('chronic' in b) data.chronic_conditions = b.chronic ?? null;
   if ('bloodType' in b) data.blood_type = b.bloodType ?? null;
   data.search = searchTokens(data.full_name ?? cur.full_name, data.phone ?? cur.phone, cc);

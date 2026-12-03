@@ -204,7 +204,7 @@ export async function syncPatientCopies(patientId: string) {
   const rows = await find('appointments', { patient_id: patientId });
   for (let i = 0; i < rows.length; i += 400) {
     const b = (await import('./db')).db.batch();
-    rows.slice(i, i + 400).forEach((a) => b.update(col('appointments').doc(a.id), { p_name: p.full_name, p_phone: p.phone, p_allergies: p.allergies ?? null, p_chronic: p.chronic_conditions ?? null }));
+    rows.slice(i, i + 400).forEach((a) => b.update(col('appointments').doc(a.id), { p_name: p.full_name, p_phone: p.phone, p_allergies: p.allergies ?? null, p_chronic: p.chronic_conditions ?? null, p_search: [...(p.search ?? []), String(a.ticket_code).toLowerCase()] }));
     await b.commit();
   }
 }
@@ -232,7 +232,7 @@ export async function createAppointment(s: Session, input: NewAppt) {
       clinic_id: clinicId, full_name: name, phone, channel: input.channel,
       birth_date: keep(input.birthDate, existing?.birth_date), gender: keep(input.gender, existing?.gender), allergies: keep(input.allergies, existing?.allergies),
       chronic_conditions: keep(input.chronic, existing?.chronic_conditions), blood_type: keep(input.bloodType, existing?.blood_type), notes: keep(input.notes, existing?.notes),
-      search: searchTokens(name, phone, clinic.settings.country_code),
+      search: searchTokens(name, phone, clinic.settings.country_code), has_allergies: !!keep(input.allergies, existing?.allergies),
       visits: (existing?.visits ?? 0) + 1, last_visit: !existing?.last_visit || input.date > existing.last_visit ? input.date : existing.last_visit,
     };
     if (existing) t.update(col('patients').doc(pid), pdata); else t.create(col('patients').doc(pid), { ...pdata, completed: 0, no_shows: 0, created_at: nowIso() });
@@ -242,7 +242,7 @@ export async function createAppointment(s: Session, input: NewAppt) {
       ticket_seq: r.seq, ticket_code: `${doc.code}-${r.seq}`, token: newToken(), status: 'booked', sort_key: new Date(`${input.date}T${input.time}:00Z`).getTime() / 60000 + r.seq / 1000,
       checked_in_at: null, started_at: null, ended_at: null, notified_upcoming: false, notified_turn: false, notified_est: toMin(input.time),
       created_by: s.uid, reason: input.reason?.trim() || null, created_at: nowIso(), vitals: null,
-      p_name: name, p_phone: phone, p_allergies: pdata.allergies, p_chronic: pdata.chronic_conditions,
+      p_name: name, p_phone: phone, p_allergies: pdata.allergies, p_chronic: pdata.chronic_conditions, p_search: [...pdata.search, String(doc.code).toLowerCase() + '-' + r.seq],
     };
     t.create(col('appointments').doc(id), a);
     r.commit();
@@ -340,7 +340,8 @@ export async function doAction(s: Session, id: string, action: Action, p: { date
       if (!cur || !TRANSITIONS.reschedule.includes(cur.status)) throw bad('This appointment can no longer be rescheduled', 409);
       const code = `${doc.code}-${r.seq}`;
       t.update(col('appointments').doc(id), { doctor_id: newDoc, appt_date: date, appt_time: time, ticket_seq: r.seq, ticket_code: code, sort_key: new Date(`${date}T${time}:00Z`).getTime() / 60000 + r.seq / 1000,
-        status: 'booked', checked_in_at: null, started_at: null, ended_at: null, notified_upcoming: false, notified_turn: false, notified_est: toMin(time) });
+        status: 'booked', checked_in_at: null, started_at: null, ended_at: null, notified_upcoming: false, notified_turn: false, notified_est: toMin(time),
+        p_search: [...(cur.p_search ?? []).filter((x: string) => !/^[a-z]-\d+$/.test(x)), code.toLowerCase()] });
       r.commit();
       return code;
     });

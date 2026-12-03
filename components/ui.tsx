@@ -162,3 +162,22 @@ export function FormSection({ icon, title, children, className }: { icon: ReactN
     </fieldset>
   );
 }
+
+/** Page numbers (1 2 3 … n) + previous/next. Used by every server-paginated list (10 per page). */
+export function Pagination({ page, pages, total, onPage, label }: { page: number; pages: number; total?: number; onPage: (p: number) => void; label?: string }) {
+  if (pages <= 1) return total != null && label ? <p className="px-4 py-3 text-xs text-muted">{label}</p> : null;
+  const nums: (number | '…')[] = [];
+  for (let i = 1; i <= pages; i++) if (i === 1 || i === pages || Math.abs(i - page) <= 1) nums.push(i); else if (nums[nums.length - 1] !== '…') nums.push('…');
+  const btn = 'grid h-9 min-w-9 place-items-center rounded-lg border px-2 text-sm font-semibold tabular-nums transition disabled:opacity-40';
+  return (
+    <nav aria-label="pagination" className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      {label ? <p className="text-xs text-muted">{label}</p> : <span />}
+      <div className="flex items-center gap-1.5">
+        <button type="button" className={cx(btn, 'border-line hover:bg-surface')} disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="previous"><span className="rtl:rotate-180">‹</span></button>
+        {nums.map((n, i) => n === '…' ? <span key={'e' + i} className="px-1 text-muted">…</span> :
+          <button key={n} type="button" aria-current={n === page ? 'page' : undefined} onClick={() => onPage(n)} className={cx(btn, n === page ? 'border-primary bg-primary text-primary-fg' : 'border-line hover:bg-surface')}>{n}</button>)}
+        <button type="button" className={cx(btn, 'border-line hover:bg-surface')} disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="next"><span className="rtl:rotate-180">›</span></button>
+      </div>
+    </nav>
+  );
+}

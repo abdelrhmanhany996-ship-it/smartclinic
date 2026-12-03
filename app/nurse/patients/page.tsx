@@ -1,8 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { AlertTriangle, MessageCircle, Plus, Search } from 'lucide-react';
+import { AlertTriangle, MessageCircle, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/shell';
-import { Button, Card, Empty, Input, Modal, Skeleton, StatusChip } from '@/components/ui';
+import { Button, Card, Empty, Modal, Pagination, Skeleton, StatusChip } from '@/components/ui';
+import { PatientFilterBar, rangeLabel, usePatientPage } from '@/components/patient-list';
 import { VitalsGrid } from '@/components/vitals';
 import { AddPatientModal } from '@/components/patient-form';
 import { usePrefs } from '@/components/providers';
@@ -13,12 +14,12 @@ import { ageOf } from '@/components/rx-print';
 export default function NursePatients() {
   const { t } = usePrefs();
   const clinic = useClinic();
-  const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(null); const [add, setAdd] = useState(false);
-  const { data, reload } = useLive<any[]>(`/api/patients?q=${encodeURIComponent(q)}`, null);
+  const [open, setOpen] = useState<string | null>(null); const [add, setAdd] = useState(false);
+  const ps = usePatientPage(); const data = ps.data?.items; const reload = ps.reload;
   const det = useLive<any>(open ? `/api/patients/${open}` : null, null);
   return (
     <>
-      <PageHeader title={t('nu.patients')} right={<><div className="relative"><Search className="pointer-events-none absolute start-3 top-3 size-4 text-muted" /><Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('dr.searchPatients')} className="!w-72 ps-9" /></div>
+      <PageHeader title={t('nu.patients')} right={<><PatientFilterBar s={ps} />
         <Button icon={<Plus className="size-4" />} onClick={() => setAdd(true)}>{t('pt.addPatient')}</Button></>} />
       <Card className="divide-y divide-line/70">
         {!data ? <div className="p-5"><Skeleton className="h-32" /></div> : data.length === 0 ? <Empty title={t('dr.noPatients')} /> : data.map((p) => (
@@ -27,6 +28,7 @@ export default function NursePatients() {
             <div className="min-w-44 flex-1"><p className="font-semibold">{p.fullName}</p><p dir="ltr" className="text-start text-xs text-muted">{p.phone}{ageOf(p.birthDate) != null && ` · ${ageOf(p.birthDate)} ${t('pt.years')}`}</p></div>
             {p.allergies && <span className="chip chip-cancelled"><AlertTriangle className="size-3" />{p.allergies}</span>}
             <span className="w-28 text-end text-sm text-muted tabular-nums">{p.lastVisit ?? '—'}</span></button>))}
+        <Pagination page={ps.data?.page ?? 1} pages={ps.data?.pages ?? 1} total={ps.data?.total} label={rangeLabel(t, ps.data)} onPage={ps.setPage} />
       </Card>
       <Modal open={!!open} onClose={() => setOpen(null)} title={det.data?.patient.fullName ?? '…'} wide>
         {det.data && <div className="space-y-5">

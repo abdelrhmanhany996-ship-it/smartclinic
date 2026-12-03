@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Building2, CalendarClock, ClipboardList, CreditCard, MessageCircle, Palette, Plus, Stethoscope, Timer, Trash2, UserRoundCog } from 'lucide-react';
 import { PageHeader } from '@/components/shell';
-import { Button, Card, CardHeader, Field, Input, Modal, Select, Skeleton, cx } from '@/components/ui';
+import { Button, Card, CardHeader, Field, Input, Modal, Pagination, Select, Skeleton, cx } from '@/components/ui';
 import { usePrefs } from '@/components/providers';
 import { api, useLive } from '@/lib/client';
 import { useClinic } from '@/components/useClinic';
@@ -42,7 +42,8 @@ export default function Settings() {
   const [nn, setNn] = useState({ name: '', email: '', password: '' }); const [addN, setAddN] = useState(false);
   const addNurse = async () => { try { await api('/api/staff', { body: nn }); setAddN(false); setNn({ name: '', email: '', password: '' }); staff.reload(); toast(t('common.saved')); } catch (e: any) { toast(e.message, 'err'); } };
   const toggleNurse = async (u: any) => { try { await api(`/api/staff/${u.id}`, { method: 'PATCH', body: { active: !u.active } }); staff.reload(); } catch (e: any) { toast(e.message, 'err'); } };
-  const audit = useLive<any[]>(tab === 'audit' ? '/api/audit' : null, null);
+  const [ap, setAp] = useState(1); const [ae, setAe] = useState('');
+  const audit = useLive<any>(tab === 'audit' ? `/api/audit?page=${ap}${ae ? `&entity=${ae}` : ''}` : null, null);
   const [edit, setEdit] = useState<any>(null); const [add, setAdd] = useState(false);
   const [nd, setNd] = useState({ name: '', specialty: '', avg: 15, email: '', password: '' });
   const addDoctor = async () => { try { await api('/api/doctors', { body: { ...nd, avg: Number(nd.avg), email: nd.email || undefined, password: nd.password || undefined, specialty: nd.specialty || undefined } }); setAdd(false); setNd({ name: '', specialty: '', avg: 15, email: '', password: '' }); c.reload(); toast(t('common.saved')); } catch (e: any) { toast(e.message, 'err'); } };
@@ -115,7 +116,7 @@ export default function Settings() {
                   <div className="min-w-40 flex-1"><p className="font-semibold">{u.name}</p><p dir="ltr" className="text-start text-xs text-muted">{u.email}</p></div>
                   <span className={`chip ${u.active ? 'chip-completed' : 'chip-cancelled'}`}>{u.active ? t('common.enabled') : t('common.disabled')}</span>
                   <Button size="sm" variant="secondary" onClick={() => toggleNurse(u)}>{u.active ? t('st.disable') : t('st.enable')}</Button></div>))}</div></Card>}
-            {tab === 'audit' && <Card><CardHeader title={t('st.audit')} /><div className="max-h-[560px] divide-y divide-line overflow-auto scroll-thin">{!audit.data ? <Skeleton className="m-5 h-32" /> : audit.data.map((l) => <div key={l.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5 text-sm"><code className="rounded bg-surface px-2 py-0.5 text-xs">{l.action}</code><span className="flex-1 text-muted">{l.user ?? '—'}</span><span className="text-xs text-muted">{ago(l.createdAt, locale)}</span></div>)}</div></Card>}
+            {tab === 'audit' && <Card><CardHeader title={t('st.audit')} right={<Select value={ae} onChange={(e) => { setAe(e.target.value); setAp(1); }} className="!w-auto" aria-label={t('st.audit')}><option value="">{t('pg.allStatuses')}</option>{['appointment', 'patient', 'prescription', 'doctor', 'user', 'clinic'].map((x) => <option key={x} value={x}>{x}</option>)}</Select>} /><div className="divide-y divide-line">{!audit.data ? <Skeleton className="m-5 h-32" /> : audit.data.items.map((l: any) => <div key={l.id} className="flex flex-wrap items-center gap-3 px-5 py-2.5 text-sm"><code className="rounded bg-surface px-2 py-0.5 text-xs">{l.action}</code><span className="flex-1 text-muted">{l.user ?? '—'}</span><span className="text-xs text-muted">{ago(l.createdAt, locale)}</span></div>)}</div>{audit.data && <Pagination page={audit.data.page} pages={audit.data.pages} total={audit.data.total} label={`${audit.data.total}`} onPage={setAp} />}</Card>}
             {tab === 'sub' && <Card><CardHeader title={t('st.subscription')} /><div className="grid gap-4 p-5 sm:grid-cols-3">{c.data?.subscription ? <>
               <div><p className="text-xs text-muted">{t('st.plan')}</p><p className="text-xl font-bold capitalize">{c.data.subscription.plan}</p></div>
               <div><p className="text-xs text-muted">{t('st.maxDoctors')}</p><p className="text-xl font-bold">{c.data.subscription.max_doctors}</p></div>

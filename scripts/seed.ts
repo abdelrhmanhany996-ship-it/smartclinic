@@ -27,7 +27,7 @@ const patients = new Map<string, any>();
 async function patient(clinicId: string, name: string, phone: string, channel = 'whatsapp') {
   const ph = normalizePhone(phone, '20'); const k = clinicId + ph;
   if (patients.has(k)) return patients.get(k).id as string;
-  const p = { id: newId(), clinic_id: clinicId, full_name: name, phone: ph, channel, birth_date: null, gender: null, allergies: null, chronic_conditions: null, blood_type: null, notes: null, search: searchTokens(name, ph, '20'), visits: 0, completed: 0, no_shows: 0, last_visit: null as string | null };
+  const p = { id: newId(), clinic_id: clinicId, full_name: name, phone: ph, channel, birth_date: null, gender: null, allergies: null, chronic_conditions: null, blood_type: null, notes: null, search: searchTokens(name, ph, '20'), has_allergies: false, visits: 0, completed: 0, no_shows: 0, last_visit: null as string | null };
   patients.set(k, p); return p.id;
 }
 const counters = new Map<string, number>();
@@ -43,7 +43,7 @@ async function appt(clinicId: string, doc: { id: string; code: string }, pid: st
   const id = newId(); const token = o.token ?? tok();
   await put('appointments', id, { clinic_id: clinicId, doctor_id: doc.id, patient_id: pid, appt_date: date, appt_time: time, visit_type: o.vt ?? 'consultation', channel: 'whatsapp', ticket_seq: seq, ticket_code: `${doc.code}-${seq}`, token, status,
     sort_key: new Date(`${date}T${time}:00Z`).getTime() / 60000 + seq / 1000, checked_in_at: ci, started_at: st, ended_at: en, notified_est: min, notified_upcoming: status !== 'booked', notified_turn: status !== 'booked',
-    created_by: null, reason: null, vitals: null, p_name: p.full_name, p_phone: p.phone, p_allergies: null, p_chronic: null });
+    created_by: null, reason: o.reason ?? null, vitals: null, p_name: p.full_name, p_phone: p.phone, p_allergies: null, p_chronic: null, p_search: [...p.search, `${doc.code.toLowerCase()}-${seq}`] });
   await put('ticket_counters', k, { n: seq, clinic_id: clinicId });
   return { id, token };
 }
@@ -86,15 +86,21 @@ async function main() {
   await appt(c1, dB, P[11], now.date, base + 40, 'booked', { vt: 'follow_up' });
   await put('notifications', newId(), { clinic_id: c1, appointment_id: A105.id, audience: 'patient', kind: 'confirmed', title: 'Appointment confirmed', body: 'Your queue number is A-105', data: { ticket: 'A-105', time: fromMin(base + 60), date: now.date }, read_at: null });
 
-  for (let dd = 1; dd <= 14; dd++) {
+  // Demo scenario: a realistic month (30 days) so reports and the AI analysis have something to read.
+  const more = ['Ahmed Samir', 'Mona Adel', 'Hossam Fathy', 'Rania Magdy', 'Mostafa Ali', 'Yasmin Hany', 'Sherif Lotfy', 'Aya Mahmoud', 'Bassem Nour', 'Heba Saad', 'Walid Ezz', 'Nadia Kamal', 'Islam Reda', 'Salma Gaber', 'Ehab Morsy', 'Doaa Hamdy', 'Fady Michel', 'Marwa Tawfik'];
+  for (let i = 0; i < more.length; i++) P.push(await patient(c1, more[i], '012' + String(30000000 + i * 4111).slice(0, 8)));
+  const reasons = ['Fever and cough', 'Follow-up of blood pressure', 'Stomach pain', 'Headache', 'Routine check-up', 'Diabetes review', 'Back pain', 'Child vaccination advice', 'Sore throat', 'Allergy symptoms'];
+  for (let dd = 1; dd <= 30; dd++) {
     const date = addDays(now.date, -dd); const dow = new Date(date + 'T12:00:00Z').getUTCDay(); if (dow === 5) continue;
     for (const doc of [dA, dB]) {
-      const avg = doc === dA ? 15 : 20, n = 8 + Math.floor(rnd() * 8); let t = 600;
+      const avg = doc === dA ? 15 : 20, n = 8 + Math.floor(rnd() * 8) + (dow === 0 ? 4 : 0); let t = 600;
       for (let i = 0; i < n; i++) {
         const r = rnd(); const pid = P[Math.floor(rnd() * P.length)];
         const status = r < 0.08 ? 'no_show' : r < 0.14 ? 'cancelled' : 'completed';
         const late = Math.floor(rnd() * 25), dur = avg + Math.floor(rnd() * 10) - 3;
-        await appt(c1, doc, pid, date, t, status, { late, dur, vt: rnd() < 0.3 ? 'follow_up' : 'consultation' });
+        // busier evenings and Sundays, more lateness later in the day → patterns the analysis can spot
+        const lateBoost = t >= 1020 ? 12 : 0, sunday = dow === 0 ? 1 : 0;
+        await appt(c1, doc, pid, date, t, status, { late: late + lateBoost + sunday * 6, dur, vt: rnd() < 0.3 ? 'follow_up' : rnd() < 0.1 ? 'checkup' : 'consultation', reason: reasons[Math.floor(rnd() * reasons.length)] });
         t += avg;
       }
     }

@@ -25,7 +25,7 @@ import { clinicNow } from '../lib/time';
   if (!p) { console.log('seed-records: demo patient not found, skipping'); process.exit(0); }
   if (await findOne('prescriptions', { patient_id: p.id })) { console.log('seed-records: already present'); process.exit(0); }
   const doc = await findOne('doctors', { clinic_id: p.clinic_id, code: 'A' });
-  await update('patients', p.id, { birth_date: '1988-04-12', gender: 'male', allergies: 'Penicillin', chronic_conditions: 'Type 2 diabetes', blood_type: 'O+', search: searchTokens(p.full_name, p.phone, '20') });
+  await update('patients', p.id, { birth_date: '1988-04-12', gender: 'male', allergies: 'Penicillin', chronic_conditions: 'Type 2 diabetes', blood_type: 'O+', has_allergies: true, search: searchTokens(p.full_name, p.phone, '20') });
   for (const a of await find('appointments', { patient_id: p.id })) await col('appointments').doc(a.id).update({ p_allergies: 'Penicillin', p_chronic: 'Type 2 diabetes' });
   const ago = (d: number) => new Date(Date.now() - d * 86400000).toISOString();
   const fu = new Date(Date.now() + 9 * 86400000).toISOString().slice(0, 10);

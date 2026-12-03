@@ -51,7 +51,7 @@ export async function getMany<T = any>(c: string, ids: string[]): Promise<Map<st
 }
 
 type Where = Record<string, unknown>;
-export interface FindOpts { order?: [string, 'asc' | 'desc']; limit?: number; range?: [string, string | null, string | null]; contains?: [string, string]; t?: Transaction }
+export interface FindOpts { order?: [string, 'asc' | 'desc']; limit?: number; offset?: number; range?: [string, string | null, string | null]; contains?: [string, string]; t?: Transaction }
 /** Equality filters (+ optional range / array-contains / order / limit). Undefined filter values are ignored. */
 export async function find<T = any>(c: string, where: Where = {}, o: FindOpts = {}): Promise<(T & Row)[]> {
   let qy: Query = col(c);
@@ -59,14 +59,16 @@ export async function find<T = any>(c: string, where: Where = {}, o: FindOpts = 
   if (o.contains) qy = qy.where(o.contains[0], 'array-contains', o.contains[1]);
   if (o.range) { const [f, lo, hi] = o.range; if (lo != null) qy = qy.where(f, '>=', lo); if (hi != null) qy = qy.where(f, '<=', hi); }
   if (o.order) qy = qy.orderBy(o.order[0], o.order[1]);
+  if (o.offset) qy = qy.offset(o.offset);
   if (o.limit) qy = qy.limit(o.limit);
   const s = o.t ? await o.t.get(qy) : await qy.get();
   return s.docs.map((d) => ({ ...(d.data() as DocumentData), id: d.id })) as any;
 }
 export const findOne = async <T = any>(c: string, where: Where, o: FindOpts = {}) => (await find<T>(c, where, { ...o, limit: 1 }))[0] ?? null;
-export async function count(c: string, where: Where = {}, range?: FindOpts['range']): Promise<number> {
+export async function count(c: string, where: Where = {}, range?: FindOpts['range'], contains?: [string, string]): Promise<number> {
   let qy: Query = col(c);
   for (const [k, v] of Object.entries(where)) if (v !== undefined) qy = qy.where(k, '==', v);
+  if (contains) qy = qy.where(contains[0], 'array-contains', contains[1]);
   if (range) { const [f, lo, hi] = range; if (lo != null) qy = qy.where(f, '>=', lo); if (hi != null) qy = qy.where(f, '<=', hi); }
   return (await qy.count().get()).data().count;
 }
@@ -121,4 +123,15 @@ export function searchTokens(name: string, phone: string, cc = '20'): string[] {
 export function searchKey(q: string) {
   const s = norm(q); if (/^[\d+\s-]+$/.test(s)) return s.replace(/\D/g, '');
   return (s.split(/\s+/)[0] ?? '').slice(0, 15);
+}
+
+/** One page of a server-side filtered query (Firestore does the filtering, ordering and counting — never the browser). */
+export const PAGE_SIZE = 10;
+export async function page<T = any>(c: string, where: Where, o: { order: [string, 'asc' | 'desc']; contains?: [string, string]; range?: FindOpts['range']; page?: number; size?: number }) {
+  const size = Math.min(50, Math.max(1, o.size ?? PAGE_SIZE));
+  const total = await count(c, where, o.range, o.contains);
+  const pages = Math.max(1, Math.ceil(total / size));
+  const n = Math.min(Math.max(1, Math.floor(o.page ?? 1)), pages);
+  const items = total ? await find<T>(c, where, { order: o.order, contains: o.contains, range: o.range, offset: (n - 1) * size, limit: size }) : [];
+  return { items, total, page: n, pages, size };
 }

@@ -137,3 +137,11 @@ Replaced the gradient/glow look with a flat, professional system: ink-navy sideb
 - Security: `firestore.rules` deny every client (server-only Admin SDK); composite indexes in `firestore.indexes.json`; logout revocation, rate limits and push subscriptions moved to Firestore.
 - Hosting target: **Firebase App Hosting** (`apphosting.yaml`, secrets in Secret Manager; needs the Blaze plan). First login creates the platform owner from the `adminEmail`/`adminPassword` secrets.
 - Local dev/tests use the Firestore emulator. Results on Firestore: e2e 162/162, security 231/231, UI 429/429, load 0 errors.
+
+## 18. Indexed search & pagination, monthly AI analysis, demo month
+- **Every filter/search runs in Firestore, not in the browser**: patients (name/phone search tokens + gender + "has allergies"), appointments (date range + doctor + status + patient/ticket search), audit log (entity). Each combination has a composite index in `firestore.indexes.json`, deployed once from the terminal: `firebase deploy --only firestore:indexes`.
+- **Pagination, 10 per page** with page numbers (1 2 … n), total count via Firestore `count()`: patient directories (reception, doctor, nurse) and the audit log. Search typing is debounced to save reads.
+- **Monthly AI analysis** (Reports → "Analyse last 30 days"): aggregated numbers only (no patient data) sent to Claude (`claude-opus-5-5`, server-side refusal fallback on), Egyptian-Arabic or English summary, findings and recommendations; cached per clinic per day, max 8 runs/day. Without `ANTHROPIC_API_KEY` a deterministic rule-based analysis is shown instead.
+- **Demo scenario**: seed now generates a realistic month (30 days, busier Sundays and evenings, lateness patterns, visit reasons, 31 patients) so reports and the analysis have real-looking data.
+- Visit duration per doctor stays in Settings → Doctors (average visit length, hours, breaks, days).
+- Tests: e2e 180/180, security 239/239, UI 429/429.

@@ -1,20 +1,26 @@
 import { z } from 'zod';
 import { route, ALL_STAFF } from '@/lib/api';
-import { find, findOne, insert, norm, searchKey, searchTokens } from '@/lib/db';
+import { find, findOne, insert, page, PAGE_SIZE, searchKey, searchTokens } from '@/lib/db';
 import { audit, getClinic, HttpError } from '@/lib/service';
 import { normalizePhone } from '@/lib/messages';
 
+const shape = (p: any) => ({ id: p.id, fullName: p.full_name, phone: p.phone, channel: p.channel, gender: p.gender ?? null, birthDate: p.birth_date ?? null,
+  allergies: p.allergies ?? null, createdAt: p.created_at, visits: p.visits ?? 0, completed: p.completed ?? 0, noShows: p.no_shows ?? 0, lastVisit: p.last_visit ?? null });
+/** Search + filters run as Firestore indexed queries. `page` → paginated object (10 per page); without it → first 50 matches (lookups). */
 export const GET = route(ALL_STAFF, async ({ user, req }) => {
-  const s = (req.nextUrl.searchParams.get('q') ?? '').trim().slice(0, 80);
-  let rows: any[];
-  if (s) {
-    const key = searchKey(s);
-    rows = key ? await find('patients', { clinic_id: user.clinicId }, { contains: ['search', key], limit: 300 }) : [];
-    const words = norm(s).split(/\s+/).filter(Boolean); const digits = s.replace(/\D/g, '');
-    rows = rows.filter((p) => (digits.length >= 3 && /^[\d+\s-]+$/.test(s)) || words.every((w) => norm(p.full_name).includes(w)));
-  } else rows = await find('patients', { clinic_id: user.clinicId }, { order: ['full_name', 'asc'], limit: 300 });
-  return rows.sort((a, b) => String(a.full_name).localeCompare(String(b.full_name))).map((p) => ({ id: p.id, fullName: p.full_name, phone: p.phone, channel: p.channel, gender: p.gender ?? null, birthDate: p.birth_date ?? null,
-    allergies: p.allergies ?? null, createdAt: p.created_at, visits: p.visits ?? 0, completed: p.completed ?? 0, noShows: p.no_shows ?? 0, lastVisit: p.last_visit ?? null }));
+  const u = req.nextUrl.searchParams;
+  const s = (u.get('q') ?? '').trim().slice(0, 80);
+  const where: Record<string, unknown> = { clinic_id: user.clinicId };
+  const g = u.get('gender'); if (g === 'male' || g === 'female') where.gender = g;
+  if (u.get('allergies') === '1') where.has_allergies = true;
+  const key = s ? searchKey(s) : '';
+  const contains: [string, string] | undefined = key ? ['search', key] : undefined;
+  if (s && !key) return u.get('page') ? { items: [], total: 0, page: 1, pages: 1, size: PAGE_SIZE } : [];
+  if (u.get('page')) {
+    const r = await page('patients', where, { order: ['full_name', 'asc'], contains, page: Number(u.get('page')) || 1 });
+    return { ...r, items: r.items.map(shape) };
+  }
+  return (await find('patients', where, { order: ['full_name', 'asc'], contains, limit: 50 })).map(shape);
 });
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -30,7 +36,7 @@ export const POST = route(ALL_STAFF, async ({ user, req }) => {
   if (phone.length < 8 || phone.length > 15) throw new HttpError(422, 'Invalid phone number');
   if (await findOne('patients', { clinic_id: user.clinicId, phone })) throw new HttpError(409, 'A patient with this phone number already exists');
   const id = await insert('patients', { clinic_id: user.clinicId, full_name: b.fullName, phone, channel: b.channel, birth_date: b.birthDate || null, gender: b.gender || null, allergies: b.allergies || null,
-    chronic_conditions: b.chronic || null, blood_type: b.bloodType || null, notes: b.notes || null, search: searchTokens(b.fullName, phone, clinic.settings.country_code), visits: 0, completed: 0, no_shows: 0, last_visit: null });
+    chronic_conditions: b.chronic || null, blood_type: b.bloodType || null, notes: b.notes || null, search: searchTokens(b.fullName, phone, clinic.settings.country_code), has_allergies: !!b.allergies, visits: 0, completed: 0, no_shows: 0, last_visit: null });
   await audit(user, 'patient.create', 'patient', id);
   return { id };
 });
