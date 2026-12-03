@@ -1,20 +1,21 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, Search } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { PageHeader } from '@/components/shell';
-import { Card, Empty, Input, Skeleton } from '@/components/ui';
+import { Card, Empty, Pagination, Skeleton } from '@/components/ui';
+import { PatientFilterBar, rangeLabel, usePatientPage } from '@/components/patient-list';
 import { usePrefs } from '@/components/providers';
 import { useLive } from '@/lib/client';
 import { ageOf } from '@/components/rx-print';
 
 export default function DoctorPatients() {
   const { t } = usePrefs();
-  const [q, setQ] = useState('');
-  const { data } = useLive<any[]>(`/api/patients?q=${encodeURIComponent(q)}`, null);
+  
+  const ps = usePatientPage(); const data = ps.data?.items;
   return (
     <>
-      <PageHeader title={t('dr.patients')} right={<><div className="relative"><Search className="pointer-events-none absolute start-3 top-3 size-4 text-muted" /><Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('dr.searchPatients')} className="!w-72 ps-9" /></div></>} />
+      <PageHeader title={t('dr.patients')} right={<><PatientFilterBar s={ps} /></>} />
       <Card className="divide-y divide-line">
         {!data ? <div className="p-5"><Skeleton className="h-32" /></div> : data.length === 0 ? <Empty title={t('dr.noPatients')} /> : data.map((p) => {
           const age = ageOf(p.birthDate);
@@ -23,6 +24,7 @@ export default function DoctorPatients() {
             <div className="min-w-44 flex-1"><p className="font-semibold">{p.fullName}</p><p dir="ltr" className="text-start text-xs text-muted">{p.phone}{age != null && ` · ${age} ${t('pt.years')}`}</p></div>
             {p.allergies && <span className="chip chip-cancelled"><AlertTriangle className="size-3" />{p.allergies}</span>}
             <span className="text-sm text-muted">{t('pt.visits')}: <b className="text-ink">{p.visits}</b></span><span className="w-28 text-end text-sm text-muted tabular-nums">{p.lastVisit ?? '—'}</span></Link>; })}
+        <Pagination page={ps.data?.page ?? 1} pages={ps.data?.pages ?? 1} total={ps.data?.total} label={rangeLabel(t, ps.data)} onPage={ps.setPage} />
       </Card>
     </>
   );

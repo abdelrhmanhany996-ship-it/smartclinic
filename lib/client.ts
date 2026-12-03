@@ -16,14 +16,24 @@ export function useLive<T>(path: string | null, sse: string | null, opts: { poll
   const [connected, setConnected] = useState(true);
   const [tick, setTick] = useState(0);
   const pathRef = useRef(path); pathRef.current = path;
-  const seq = useRef(0);
+  const seq = useRef(0); const last = useRef(''); const prevBase = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     const p = pathRef.current; if (!p) return;
     const n = ++seq.current;
-    try { const d = await api<T>(p); if (n === seq.current) { setData(d); setError(null); } } catch (e: any) { if (n === seq.current) setError(e.message); }
+    try {
+      const d = await api<T>(p);
+      if (n !== seq.current) return;
+      const j = JSON.stringify(d);
+      if (j !== last.current) { last.current = j; setData(d); } // unchanged poll result → no re-render (no jank every few seconds)
+      setError(null);
+    } catch (e: any) { if (n === seq.current) setError(e.message); }
   }, []);
-  useEffect(() => { setData(null); load(); }, [path, load]);
+  useEffect(() => {
+    const base = path ? path.split('?')[0] : null;
+    if (base !== prevBase.current) { last.current = ''; setData(null); } // new screen → skeleton; same list with another page/filter → keep showing the current rows until the next ones arrive
+    prevBase.current = base; load();
+  }, [path, load]);
   useEffect(() => {
     if (!sse) return;
     let es: EventSource | null = null, closed = false;
@@ -34,7 +44,7 @@ export function useLive<T>(path: string | null, sse: string | null, opts: { poll
       es.addEventListener('ready', () => { setConnected(true); load(); });
       es.addEventListener('refresh', () => { load(); setTick((x) => x + 1); });
       es.onerror = () => {
-        if (es && es.readyState === EventSource.CLOSED && !closed) { setConnected(true); pollMs = 5000; startPoll(); } // no realtime stream on this host → poll every 5s
+        if (es && es.readyState === EventSource.CLOSED && !closed) { setConnected(true); pollMs = 12000; startPoll(); } // no realtime stream on this host → poll every 12s (keeps Firestore reads inside the free quota)
         else setConnected(false);
       };
     };

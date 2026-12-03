@@ -1,10 +1,11 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { MessageCircle, Plus, Search, UserPlus } from 'lucide-react';
+import { MessageCircle, Plus, UserPlus } from 'lucide-react';
 import { AddPatientModal } from '@/components/patient-form';
 import { PageHeader } from '@/components/shell';
-import { Button, Card, Empty, Input, Modal, Skeleton, StatusChip, Textarea, Time } from '@/components/ui';
+import { Button, Card, Empty, Modal, Pagination, Skeleton, StatusChip, Textarea, Time } from '@/components/ui';
+import { PatientFilterBar, rangeLabel, usePatientPage } from '@/components/patient-list';
 import { usePrefs } from '@/components/providers';
 import { api, useLive } from '@/lib/client';
 import { useClinic } from '@/components/useClinic';
@@ -13,14 +14,14 @@ export default function Patients() {
   const { t, toast } = usePrefs();
   const clinicCtx = useClinic();
   const [addOpen, setAddOpen] = useState(false);
-  const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(null);
-  const { data, reload } = useLive<any[]>(`/api/patients?q=${encodeURIComponent(q)}`, null);
+  const [open, setOpen] = useState<string | null>(null);
+  const ps = usePatientPage(); const data = ps.data?.items; const reload = ps.reload;
   const det = useLive<any>(open ? `/api/patients/${open}` : null, null);
   const [notes, setNotes] = useState<string | null>(null);
   const save = async () => { try { await api(`/api/patients/${open}`, { method: 'PATCH', body: { notes } }); toast(t('common.saved')); } catch (e: any) { toast(e.message, 'err'); } };
   return (
     <>
-      <PageHeader title={t('pt.title')} right={<><Button icon={<Plus className="size-4" />} onClick={() => setAddOpen(true)}>{t('pt.addPatient')}</Button><div className="relative"><Search className="pointer-events-none absolute start-3 top-3 size-4 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('common.search')} className="!w-64 ps-9" /></div></>} />
+      <PageHeader title={t('pt.title')} right={<><PatientFilterBar s={ps} medical={false} /><Button icon={<Plus className="size-4" />} onClick={() => setAddOpen(true)}>{t('pt.addPatient')}</Button></>} />
       <AddPatientModal open={addOpen} onClose={() => setAddOpen(false)} doctors={clinicCtx.data?.doctors ?? []} today={clinicCtx.data?.today ?? new Date().toISOString().slice(0, 10)} onCreated={() => reload()} />
       <Card className="overflow-x-auto scroll-thin">
         <table className="w-full min-w-[700px] text-sm">
@@ -34,6 +35,7 @@ export default function Patients() {
                 <td className="px-4 py-3 text-end"><Link href={`/app/new?name=${encodeURIComponent(p.fullName)}&phone=${p.phone}`} onClick={(e) => e.stopPropagation()}><Button size="sm" variant="soft" icon={<UserPlus className="size-4" />}>{t('pt.add')}</Button></Link></td></tr>))}
           </tbody>
         </table>
+        <Pagination page={ps.data?.page ?? 1} pages={ps.data?.pages ?? 1} total={ps.data?.total} label={rangeLabel(t, ps.data)} onPage={ps.setPage} />
       </Card>
       <Modal open={!!open} onClose={() => setOpen(null)} title={det.data?.patient.fullName ?? '…'} wide>
         {det.data && <div className="space-y-5">

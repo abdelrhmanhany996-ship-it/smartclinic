@@ -52,7 +52,7 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
 
 /* ───────── Surfaces (flat, hairline) ───────── */
 .surface { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-.glass { background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--border); }
+.glass { background: var(--card); border: 1px solid var(--border); } /* no backdrop blur: it repaints every frame while scrolling and stutters on weaker PCs */
 /* ink panel: used for "now serving", greeting, hero blocks. Flat, with a faint ECG line */
 .hero-brand { position: relative; background: var(--ink); color: #fff; border: 1px solid color-mix(in srgb, var(--mint) 18%, transparent); }
 .dark .hero-brand { background: linear-gradient(180deg, #123248, #0F2638); border-color: var(--border); }
@@ -73,21 +73,23 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
 .chip-skipped { background: var(--neutral-bg); color: var(--neutral-fg); }
 
 /* ───────── Motion ───────── */
-@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 40%, transparent); } 100% { box-shadow: 0 0 0 12px transparent; } }
-.pulse { animation: pulse-ring 1.8s infinite; }
+/* GPU-only pulse (transform + opacity on a pseudo-element) instead of an animated box-shadow, which repaints every frame */
+@keyframes pulse-ring { from { transform: scale(1); opacity: .55; } to { transform: scale(1.45); opacity: 0; } }
+.pulse { position: relative; }
+.pulse::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px var(--primary); animation: pulse-ring 1.8s ease-out infinite; pointer-events: none; will-change: transform, opacity; }
 @keyframes pop { from { transform: scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
 .pop { animation: pop .16s ease-out; }
 @keyframes slide-up { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 .slide-up { animation: slide-up .25s cubic-bezier(.2,.8,.2,1); }
 @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-.float { animation: float 6s ease-in-out infinite; }
+.float { animation: float 6s ease-in-out infinite; will-change: transform; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.rise { animation: rise .45s cubic-bezier(.2,.8,.2,1) both; }
+.rise { animation: rise .3s cubic-bezier(.2,.8,.2,1) both; }
 .blob { display: none; }
-.stagger > * { animation: rise .4s cubic-bezier(.2,.8,.2,1) both; }
+.stagger > * { animation: rise .28s cubic-bezier(.2,.8,.2,1) both; }
 .stagger > *:nth-child(2) { animation-delay: .04s; } .stagger > *:nth-child(3) { animation-delay: .08s; } .stagger > *:nth-child(4) { animation-delay: .12s; } .stagger > *:nth-child(5) { animation-delay: .16s; } .stagger > *:nth-child(6) { animation-delay: .2s; }
-.skeleton { background: linear-gradient(90deg, var(--surface), var(--border), var(--surface)); background-size: 200% 100%; animation: sk 1.2s infinite; border-radius: 8px; }
-@keyframes sk { to { background-position: -200% 0; } }
+.skeleton { background: var(--border); animation: sk 1.2s ease-in-out infinite; border-radius: 8px; } /* opacity pulse = compositor only */
+@keyframes sk { 50% { opacity: .55; } }
 @keyframes ecg { to { stroke-dashoffset: -400; } }
 .ecg-line { stroke-dasharray: 120 280; animation: ecg 3.2s linear infinite; }
 .scroll-thin::-webkit-scrollbar { height: 8px; width: 8px; } .scroll-thin::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }

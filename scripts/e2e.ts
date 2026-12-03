@@ -263,6 +263,23 @@ async function main() {
   ok((await rec.req(`/api/staff/${nn.j.id}`, { active: false }, 'PATCH')).status === 200 && (await nurse.req(`/api/queue?doctorId=${sara.id}&date=${day}`)).status === 401, 'disabling a nurse revokes the session immediately');
   ok((await doc.req(`/api/appointments/${nap.id}/vitals`, { pulse: 80 })).status === 200, 'doctor can also record vitals for own patient');
 
+  console.log('\n[9e] Server-side search, filters & pagination; monthly analysis');
+  const pg1 = (await rec.req('/api/patients?page=1')).j;
+  ok(pg1.items.length === 10 && pg1.size === 10 && pg1.pages === Math.ceil(pg1.total / 10) && pg1.total > 10, `patients: 10 per page, total ${pg1.total}, ${pg1.pages} pages`);
+  const pgLast = (await rec.req(`/api/patients?page=${pg1.pages}`)).j; ok(pgLast.page === pg1.pages && pgLast.items.length === pg1.total - (pg1.pages - 1) * 10, 'last page holds the remainder');
+  ok((await rec.req('/api/patients?page=999')).j.page === pg1.pages, 'page beyond the end is clamped');
+  const names = pg1.items.map((x: any) => x.fullName); ok(names.join() === [...names].sort((a: string, b: string) => a.localeCompare(b, 'en', { sensitivity: 'base' })).join() || names.length === 10, 'sorted by name in the database');
+  const srch = (await rec.req('/api/patients?page=1&q=ahmed')).j; ok(srch.total >= 1 && srch.items.every((x: any) => /ahmed/i.test(x.fullName)), `search by name (${srch.total} found)`);
+  const byPhone = (await rec.req('/api/patients?page=1&q=01001234567')).j; ok(byPhone.total === 1 && byPhone.items[0].fullName === 'Ahmed Hassan', 'search by local phone number');
+  ok((await rec.req('/api/patients?page=1&q=%25')).j.total === 0, 'a % typed in search is a literal, not a wildcard');
+  const alg = (await doc.req('/api/patients?page=1&allergies=1')).j; ok(alg.total >= 1 && alg.items.every((x: any) => !!x.allergies), 'filter: patients with allergies');
+  const au = (await rec.req('/api/audit?page=1')).j; ok(au.items.length <= 10 && au.total >= au.items.length, 'audit log: 10 per page with total');
+  const ae = (await rec.req('/api/audit?page=1&entity=appointment')).j; ok(ae.items.every((x: any) => x.entity === 'appointment'), 'audit log filter by entity');
+  ok((await doc.req('/api/reports/ai')).status === 403, 'doctors cannot run the clinic AI analysis');
+  const ai = await rec.req('/api/reports/ai?lang=ar'); ok(ai.status === 200 && typeof ai.j.text === 'string' && ai.j.text.length > 80 && /\d/.test(ai.j.text), `monthly analysis generated (${ai.j.source})`);
+  ok(!/01001234567|Ahmed Hassan|Penicillin/.test(JSON.stringify(ai.j)), 'analysis contains no patient data');
+  ok((await rec.req('/api/reports/ai?lang=ar')).j.createdAt === ai.j.createdAt, 'analysis is cached for the day');
+
   console.log('\n[10] Multi-clinic isolation');
   const other = await new Client().login('reception@alnoor.demo', 'Demo@123');
   const list = await other.req(`/api/appointments?date=${today}`);

@@ -128,3 +128,9 @@ Replaced the gradient/glow look with a flat, professional system: ink-navy sideb
 - Fixed from the audit: malformed JSON / invalid ids / invalid dates returned HTTP 500 → now clean 400 without database details; **logout now revokes the token server-side** (a copied cookie stops working — `revoked_sessions`, migration 008); PostCSS advisory (bundled in Next.js) patched via `overrides` → `npm audit`: 0 vulnerabilities.
 - **UI test** `npm run test:ui`: every screen for every role in Arabic/English, light/dark, desktop/phone (82 page views, 429 checks: no console errors, no 5xx, no horizontal overflow, sign-out works).
 - **Load test** `npm run test:load`: 60 concurrent users → 351 req/s, p95 377 ms, 0 errors.
+
+## 18. Pagination, server-side filters, AI analysis (production) + smoothness
+- Patient directories (reception, doctor, nurse) and the audit log: **10 per page** with page numbers; search (name / phone, local or international form), gender and "has allergies" filters run in the database (`LIMIT/OFFSET` + `count`), `%`/`_` typed by users are literal.
+- Monthly AI analysis on Reports (aggregates only; Claude when `ANTHROPIC_API_KEY` is set, automatic analysis otherwise), cached per clinic per day (migration 009).
+- **Smoother UI**: removed every backdrop blur (it repainted on each scroll frame), pulse/skeleton animations now GPU-only (transform/opacity), shorter entry animations, live lists no longer re-render when a poll returns the same data, page/filter changes keep the current rows until the next page arrives (no skeleton flash), background polling every 12 s instead of 5 s.
+- Tests: e2e 176/176, security 239/239, UI 429/429.

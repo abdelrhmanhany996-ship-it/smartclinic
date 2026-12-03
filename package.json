@@ -2,7 +2,7 @@
   "name": "smartclinic",
   "version": "1.0.0",
   "private": true,
-  "description": "SmartClinic \u2014 Less Waiting. Better Care.",
+  "description": "SmartClinic — Less Waiting. Better Care.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -20,6 +20,7 @@
     "test:load": "tsx scripts/load.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@fontsource-variable/manrope": "^5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.0",

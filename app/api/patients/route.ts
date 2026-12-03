@@ -4,14 +4,29 @@ import { q, q1 } from '@/lib/db';
 import { audit, getClinic, HttpError } from '@/lib/service';
 import { normalizePhone } from '@/lib/messages';
 
+/** LIKE pattern with the user's % _ \ escaped (they are literal characters, not wildcards). */
+const like = (x: string) => '%' + x.replace(/[%_\\]/g, (c) => '\\' + c) + '%';
+/** Search + filters run in the database; `page` → 10 per page with total count, without it → first 50 matches (quick lookups). */
 export const GET = route(ALL_STAFF, async ({ user, req }) => {
-  const s = req.nextUrl.searchParams.get('q');
+  const u = req.nextUrl.searchParams;
+  const s = (u.get('q') ?? '').trim().slice(0, 80);
   const p: any[] = [user.clinicId]; let f = '';
-  if (s) { p.push(`%${s}%`); f = ' and (p.full_name ilike $2 or p.phone like $2)'; }
-  return q(`select p.id, p.full_name "fullName", p.phone, p.channel, p.gender, to_char(p.birth_date,'YYYY-MM-DD') "birthDate", p.allergies, p.created_at "createdAt", count(a.id)::int visits,
-      count(a.id) filter (where a.status='completed')::int completed, count(a.id) filter (where a.status='no_show')::int "noShows",
-      max(a.appt_date)::text "lastVisit" from patients p left join appointments a on a.patient_id=p.id where p.clinic_id=$1${f}
-      group by p.id order by p.full_name limit 300`, p);
+  if (s) {
+    const digits = s.replace(/\D/g, ''); const cc = (await getClinic(user.clinicId!)).settings.country_code ?? '20';
+    p.push(like(s)); f += ` and (p.full_name ilike $${p.length} or p.phone like $${p.length}`;
+    if (digits.length >= 3) { p.push(like(digits.startsWith('0') ? cc + digits.slice(1) : digits)); f += ` or p.phone like $${p.length}`; }
+    f += ')';
+  }
+  const g = u.get('gender'); if (g === 'male' || g === 'female') { p.push(g); f += ` and p.gender=$${p.length}`; }
+  if (u.get('allergies') === '1') f += ` and coalesce(p.allergies,'') <> ''`;
+  const size = 10, paged = !!u.get('page');
+  const total = paged ? (await q1<any>(`select count(*)::int n from patients p where p.clinic_id=$1${f}`, p))!.n : 0;
+  const pages = Math.max(1, Math.ceil(total / size)); const page = Math.min(Math.max(1, Number(u.get('page')) || 1), pages);
+  const rows = await q(`with pg as (select p.* from patients p where p.clinic_id=$1${f} order by p.full_name, p.id limit ${paged ? size : 50} offset ${paged ? (page - 1) * size : 0})
+    select pg.id, pg.full_name "fullName", pg.phone, pg.channel, pg.gender, to_char(pg.birth_date,'YYYY-MM-DD') "birthDate", pg.allergies, pg.created_at "createdAt", count(a.id)::int visits,
+      count(a.id) filter (where a.status='completed')::int completed, count(a.id) filter (where a.status='no_show')::int "noShows", max(a.appt_date)::text "lastVisit"
+      from pg left join appointments a on a.patient_id=pg.id group by pg.id, pg.full_name, pg.phone, pg.channel, pg.gender, pg.birth_date, pg.allergies, pg.created_at order by pg.full_name, pg.id`, p);
+  return paged ? { items: rows, total, page, pages, size } : rows;
 });
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
