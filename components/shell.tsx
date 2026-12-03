@@ -81,7 +81,7 @@ export function Shell({ role, children }: { role: 'receptionist' | 'doctor' | 'n
   return (
     <div className="min-h-dvh">
       <aside className="fixed inset-y-0 start-0 z-30 hidden w-[260px] flex-col border-e border-white/5 bg-sidebar lg:flex">{nav}</aside>
-      {open && <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden" onClick={() => setOpen(false)} />}
+      {open && <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
       <aside className={cx('fixed inset-y-0 start-0 z-50 flex w-[290px] flex-col bg-sidebar transition-transform duration-300 lg:hidden', open ? 'translate-x-0' : 'ltr:-translate-x-full rtl:translate-x-full')}>{nav}</aside>
       <div className="lg:ps-[260px]">
         <header className="glass sticky top-0 z-20 flex h-14 items-center justify-between gap-3 px-4 lg:hidden">

@@ -101,7 +101,7 @@ export function AddPatientModal({ open, onClose, onCreated, doctors, myDoctorId,
           </>}
         </FormSection>
         {err && <p role="alert" className="rounded-xl bg-[var(--bad-bg)] px-4 py-3 text-sm font-medium text-[var(--bad-fg)] sm:col-span-2">{err}</p>}
-        <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card/95 p-3 shadow-[0_-12px_24px_-16px_rgba(0,0,0,.25)] backdrop-blur sm:col-span-2">
+        <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card p-3 shadow-[0_-12px_24px_-16px_rgba(0,0,0,.25)] sm:col-span-2">
           {hasVisit ? <p className="text-xs text-muted">{t('new.openChannel', { channel: chName })}</p> : <span />}
           <div className="flex gap-2"><Button type="button" variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
             <Button type="submit" loading={busy} disabled={!valid} title={t('new.openChannel', { channel: chName })}>{t('common.save')}</Button></div></div>

@@ -86,7 +86,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#071D2D]/55 p-0 backdrop-blur-md sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#071D2D]/55 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={title} className={cx('pop max-h-[92dvh] w-full overflow-auto rounded-t-2xl border border-line bg-card shadow-[var(--shadow-pop)] sm:rounded-2xl', wide ? 'sm:max-w-2xl' : 'sm:max-w-md')}>
         <div className="flex items-center justify-between border-b border-line px-5 py-4"><h2 className="text-base font-semibold">{title}</h2>
           <button onClick={onClose} aria-label={t('common.close')} className="rounded-lg p-1.5 text-muted hover:bg-surface"><X className="size-5" /></button></div>

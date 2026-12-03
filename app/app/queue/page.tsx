@@ -50,7 +50,7 @@ function Queue() {
             <div className="relative flex flex-wrap items-center gap-6">
               <Ring value={sec / 60 / cur.durationMin} size={104} stroke={9}><span className="tnum text-2xl font-extrabold">{String(Math.floor(sec / 60)).padStart(2, '0')}:{String(sec % 60).padStart(2, '0')}</span></Ring>
               <div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-widest opacity-80">{t('q.nowServing')}</p>
-                <p className="mt-1 flex items-center gap-3 text-[30px] font-extrabold leading-tight"><span className="rounded-xl bg-white/20 px-3 py-0.5 backdrop-blur">{cur.ticket}</span><span className="truncate">{cur.patient}</span></p>
+                <p className="mt-1 flex items-center gap-3 text-[30px] font-extrabold leading-tight"><span className="rounded-xl bg-white/20 px-3 py-0.5">{cur.ticket}</span><span className="truncate">{cur.patient}</span></p>
                 <p className="mt-1 text-sm opacity-85">{t(`visit.${cur.visitType}`)} · {cur.durationMin} {t('common.min')}{over && ` · ${t('ov.delay')}`}</p></div>
               <Button size="lg" className="!border !border-white/40 !bg-white !text-[#06222B] !shadow-none hover:!bg-white/90" icon={<CheckCircle2 className="size-5" />} loading={busy === cur.id + 'end'} onClick={() => run(cur.id, 'end')}>{t('act.end')}</Button>
             </div>

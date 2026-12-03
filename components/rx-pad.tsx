@@ -144,7 +144,7 @@ export function RxPad({ patientName, age, doctorName, dx, setDx, items, setItems
             {follow && <button type="button" onClick={() => setFollow('')} className="text-xs text-muted underline">{t('common.cancel')}</button>}</div></div>
       </div>
 
-      <footer className="sticky bottom-0 z-10 flex bg-card/95 backdrop-blur flex-wrap items-center justify-end gap-3 border-t border-line/70 px-5 py-4 sm:px-6">
+      <footer className="sticky bottom-0 z-10 flex bg-card flex-wrap items-center justify-end gap-3 border-t border-line/70 px-5 py-4 sm:px-6">
         <Button size="lg" variant="secondary" icon={<Send className="size-5" />} loading={saving === 'send'} disabled={!!saving} onClick={() => onSave(false)}>{t('rx.saveSend')}</Button>
         <Button size="lg" icon={<Printer className="size-5" />} loading={saving === 'print'} disabled={!!saving} onClick={() => onSave(true)}>{t('rx.saveSendPrint')}</Button>
       </footer>

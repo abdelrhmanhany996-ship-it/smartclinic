@@ -26,7 +26,7 @@ export default function Overview() {
               {late >= 10 && <span className="chip chip-waiting"><Clock className="size-3" />{t('ov.delay')} +{late} {t('common.min')}</span>}</div></div>
           <div className="flex flex-wrap gap-2.5">
             <Link href="/app/new"><Button size="lg" variant="secondary" className="!border-white/30 !bg-white !text-[#06222B] hover:!bg-white/90" icon={<CalendarPlus className="size-5" />}>{t('nav.new')}</Button></Link>
-            <Link href="/app/queue"><Button size="lg" className="!border !border-white/40 !bg-white/15 !shadow-none backdrop-blur hover:!bg-white/25" icon={<Timer className="size-5" />}>{t('nav.queue')}</Button></Link>
+            <Link href="/app/queue"><Button size="lg" className="!border !border-white/40 !bg-white/15 !shadow-none hover:!bg-white/25" icon={<Timer className="size-5" />}>{t('nav.queue')}</Button></Link>
           </div>
         </div>
       </section>
